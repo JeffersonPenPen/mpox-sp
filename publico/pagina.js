@@ -10,6 +10,7 @@ for (const card of cards) {
 
 // Abrir e fixar cards
 
+const semMouse = matchMedia("(hover: none)");
 let fixo = null;
 let selecionando = false;
 
@@ -49,11 +50,12 @@ document.addEventListener("click", (e) => {
     return;
   }
   const peloTeclado = e.detail === 0 && e.target.closest("button");
-  if (card && !(card === fixo && peloTeclado)) {
+  const peloToque = semMouse.matches && !e.target.closest("a");
+  if (card && !(card === fixo && (peloTeclado || peloToque))) {
     if (card !== fixo) contar("card");
     fixar(card);
-  } else if (card || !String(getSelection())) {
-    // Com texto selecionado, o clique fora é só o fim do arraste.
+  } else if (peloTeclado || !String(getSelection())) {
+    // Com texto selecionado, o clique é só o fim da seleção.
     fixar(null);
   }
 });

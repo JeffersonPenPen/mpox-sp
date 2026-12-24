@@ -61,6 +61,10 @@ header p {
   font-size: 1.15rem;
 }
 
+header p b, header p strong {
+  white-space: nowrap;
+}
+
 header .hora {
   font-size: 1rem;
   color: #c3cde2;
@@ -70,9 +74,13 @@ header .hora {
 header .miolo {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: center;
   align-items: flex-end;
   gap: 1.5rem 2rem;
+}
+
+header .miolo > :first-child {
+  flex-grow: 1;
 }
 
 .arte {
@@ -537,5 +545,23 @@ footer a:hover {
   body {
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Abaixo desta largura o topo fica em uma coluna só */
+@media (max-width: 1130px) {
+  header, main h2, #aviso, .ligue {
+    text-align: center;
+  }
+  .texto h2, .notas h2 {
+    text-align: left;
+  }
+  .barra, fieldset, .legenda {
+    justify-content: center;
+  }
+  legend {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: center;
   }
 }
