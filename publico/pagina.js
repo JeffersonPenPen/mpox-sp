@@ -138,13 +138,16 @@ function distanciaKm(lat1, lon1, lat2, lon2) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
-function localizar() {
-  const aviso = $("aviso");
+// Ao abrir a página tenta em silêncio; só avisa quando a pessoa clica no botão.
+function localizar(evento) {
+  const avisar = (texto) => {
+    if (evento) $("aviso").textContent = texto;
+  };
   if (!navigator.geolocation) {
-    aviso.textContent = "Este navegador não informa localização, então não há distâncias.";
+    avisar("Este navegador não informa localização.");
     return;
   }
-  aviso.textContent = "Buscando sua localização…";
+  avisar("Buscando sua localização…");
   navigator.geolocation.getCurrentPosition(({ coords }) => {
     for (const card of cards) {
       const { lat, lon } = card.dataset;
@@ -152,12 +155,12 @@ function localizar() {
       card.km = distanciaKm(coords.latitude, coords.longitude, Number(lat), Number(lon));
       card.querySelector(".dist").textContent = card.km.toFixed(1).replace(".", ",") + " km";
     }
-    aviso.textContent = "";
+    avisar("");
     organizar();
   }, (erro) => {
-    aviso.textContent = erro.code === erro.PERMISSION_DENIED
-      ? "Sem distâncias: libere a localização no navegador e clique em Usar minha localização."
-      : "Sem distâncias: não consegui obter sua localização. Tente de novo.";
+    avisar(erro.code === erro.PERMISSION_DENIED
+      ? "A localização está bloqueada neste navegador."
+      : "Não consegui obter sua localização. Tente de novo.");
   }, { timeout: 15_000, maximumAge: 300_000 });
 }
 

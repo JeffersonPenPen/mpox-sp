@@ -15,7 +15,9 @@ Projeto independente, sem vínculo com a Prefeitura.
 Um Cloudflare Worker monta a página, e um Durable Object guarda a última consulta.
 
 - A API da Prefeitura recebe no máximo uma consulta por hora, disparada pela primeira visita depois desse prazo. Os demais visitantes veem a cópia guardada.
+- Quem dispara a consulta espera no máximo 1,5 segundo; se a Prefeitura demorar mais, vê os últimos dados, e a atualização termina em segundo plano.
 - Se a consulta falha, o site mantém os últimos dados e espera 1, 2 e depois 4 horas para tentar de novo. Dados com mais de 2 horas geram um aviso na página.
+- Cada consulta fica registrada por unidade (disponibilidade, fila e horário informado). `/numeros` mostra em que dias cada uma teve vacina.
 - Se uma unidade nova passa a listar a vacina, telefone, horário e posição são buscados automaticamente.
 
 ## Privacidade
@@ -46,7 +48,7 @@ npx wrangler secret put SENHA_NUMEROS
 | Caminho | Conteúdo |
 |---|---|
 | `src/worker.js` | Rotas, cabeçalhos de segurança e cópia dos dados |
-| `src/estado.js` | Última consulta, intervalo entre consultas e contadores |
+| `src/estado.js` | Última consulta, intervalo entre consultas e contadores e histórico |
 | `src/prefeitura.js` | Leitura da API da Prefeitura |
 | `src/cadastro.js`, `src/cadastro.json` | Telefone, horário e posição das unidades |
 | `src/pagina.js` | HTML |

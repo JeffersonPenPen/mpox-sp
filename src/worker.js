@@ -8,6 +8,7 @@ export { Estado } from "./estado.js";
 const CLIQUES = new Set(["visita", "card", "telefone", "mapa", "link", "copiar", "email", "partilhar"]);
 const CHAVE_COPIA = "https://copia.interna/estado";
 const VALIDADE_COPIA = 60_000;
+const ESPERA_MAXIMA = 1500;
 
 const CABECALHOS = {
   "Content-Type": "text/html; charset=utf-8",
@@ -40,6 +41,18 @@ async function completarCadastros(estado, { unidades, extras }) {
   }
 }
 
+async function consultarPrefeitura(req, env, ctx, estado) {
+  try {
+    const unidades = extrairUnidades(await buscarJson(env.API ?? API));
+    const dados = { ...(await estado.guardar(unidades)), lidoEm: Date.now() };
+    ctx.waitUntil(guardarCopia(dados));
+    ctx.waitUntil(completarCadastros(estado, dados));
+    return dados;
+  } catch (erro) {
+    await estado.registrarFalha(`${erro} (${req.cf?.colo})`);
+  }
+}
+
 async function obterDados(req, env, ctx, estado) {
   let dados = await lerCopia();
   if (!dados || Date.now() - dados.lidoEm > VALIDADE_COPIA) {
@@ -56,15 +69,11 @@ async function obterDados(req, env, ctx, estado) {
   if (Date.now() < dados.proxima || !noBrasil) return dados;
   if (!(await estado.reservarConsulta().catch(() => false))) return dados;
 
-  try {
-    const unidades = extrairUnidades(await buscarJson(env.API ?? API));
-    dados = { ...(await estado.guardar(unidades)), lidoEm: Date.now() };
-    ctx.waitUntil(guardarCopia(dados));
-    ctx.waitUntil(completarCadastros(estado, dados));
-  } catch (erro) {
-    await estado.registrarFalha(`${erro} (${req.cf?.colo})`);
-  }
-  return dados;
+  const consulta = consultarPrefeitura(req, env, ctx, estado);
+  if (!dados.unidades) return (await consulta) ?? dados;
+  // Se a Prefeitura demorar, a pessoa vê os últimos dados e a consulta termina depois da resposta.
+  ctx.waitUntil(consulta);
+  return (await Promise.race([consulta, scheduler.wait(ESPERA_MAXIMA)])) ?? dados;
 }
 
 async function senhaCorreta(req, env) {

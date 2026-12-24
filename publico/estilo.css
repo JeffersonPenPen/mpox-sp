@@ -142,7 +142,7 @@ fieldset input {
   cursor: pointer;
 }
 
-fieldset span, #local, #selecionar {
+fieldset label span, #local, #selecionar {
   display: block;
   font: inherit;
   padding: .5rem 1rem;
@@ -182,23 +182,23 @@ fieldset input:focus-visible+span, #local:focus-visible, #selecionar:focus-visib
 }
 
 .z-centro {
-  --z: #ffc400;
+  --z: #7de8f2;
 }
 
 .z-norte {
-  --z: #35a0ff;
+  --z: #58a9ff;
 }
 
 .z-sul {
-  --z: #25c07a;
+  --z: #63dc9a;
 }
 
 .z-leste {
-  --z: #ff655a;
+  --z: #ff9ccb;
 }
 
 .z-oeste {
-  --z: #ab7bff;
+  --z: #b998ff;
 }
 
 h2 {
@@ -548,6 +548,10 @@ footer a:hover {
   }
 }
 
+.so-estreito {
+  display: none;
+}
+
 /* Abaixo desta largura o topo fica em uma coluna só */
 @media (max-width: 1130px) {
   header, main h2, #aviso, .ligue {
@@ -559,9 +563,32 @@ footer a:hover {
   .barra, fieldset, .legenda {
     justify-content: center;
   }
+  .barra {
+    gap: .8rem .5rem;
+  }
   legend {
-    flex-basis: 100%;
+    float: none;
+    width: 100%;
     margin: 0;
+    padding-bottom: .8rem;
     text-align: center;
+    font-size: .9rem;
+    font-weight: 700;
+  }
+  .notas {
+    margin-top: 1.8rem;
+  }
+  .so-largo {
+    display: none;
+  }
+  .so-estreito {
+    display: inline;
+  }
+}
+
+/* Uma coluna de cards: não há vizinho para alinhar */
+@media (max-width: 549px) {
+  .card strong {
+    min-height: 0;
   }
 }

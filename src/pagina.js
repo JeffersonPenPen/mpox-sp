@@ -131,13 +131,13 @@ export function paginaPostos({ unidades, consultadoEm, extras }) {
     titulo: TITULO,
     ilustracao: ILUSTRACAO,
     script: '<script src="/pagina.js" defer></script>',
-    topo: `<p>Unidades: <b>${contarUnidades(unidades.length)}</b></p>
+    topo: `<p class="so-largo">Unidades: <b>${contarUnidades(unidades.length)}</b></p>
 <p>Unidades com Doses Disponíveis: <b>${contarUnidades(unidades.filter((u) => u.temVacina).length)}</b></p>
 ${novas.length ? `<p>Novas na lista: <b>${escapar(novas.join(", "))}</b></p>` : ""}
 <p class="hora">Última atualização: ${formatarData(consultadoEm).replace(", ", " às ")}</p>`,
     corpo: `<p id="velho" role="alert" data-quando="${consultadoEm}" hidden></p>
 <div class="barra">
-<fieldset><legend>Organizar por</legend>${ordens.join("")}</fieldset>
+<fieldset><legend><span class="so-largo">Organizar por</span><span class="so-estreito">CONSULTAR POR</span></legend>${ordens.join("")}</fieldset>
 <button id="local" type="button">Usar minha localização</button>
 <button id="selecionar" type="button" aria-pressed="false">Selecionar</button>
 </div>
@@ -161,16 +161,23 @@ export const paginaIndisponivel = () => moldura({
   corpo: `<p><a class="recarregar" href="/">Tentar de novo</a></p>${NOTAS}`,
 });
 
-export function paginaNumeros({ hoje, semana, total, falhas, ultimaFalha }) {
+export function paginaNumeros({ hoje, semana, total, falhas, ultimaFalha, diasConsultados, diasComVacina }) {
   const linhas = Object.entries(EVENTOS).map(([evento, rotulo]) =>
     `<tr><td>${rotulo}</td>${[hoje, semana, total].map((soma) => `<td>${soma[evento] ?? 0}</td>`).join("")}</tr>`);
   const detalhe = ultimaFalha ? ` Última falha: ${formatarData(ultimaFalha.quando)}, ${escapar(ultimaFalha.motivo)}.` : "";
+  const historico = diasComVacina.map(({ nome, zona, dias }) => {
+    const datas = dias.split(",").sort().map((dia) => dia.split("-").reverse().join("/"));
+    return `<tr><td>${escapar(nome)}</td><td>${escapar(capitalizar(zona))}</td><td>${datas.length}</td><td>${datas.join(", ")}</td></tr>`;
+  });
   return moldura({
     titulo: "Números",
     corpo: `<div class="texto">
 <p><a href="/">Voltar aos postos</a></p>
 <table><tr><th></th><th>Hoje</th><th>7 dias</th><th>Total</th></tr>${linhas.join("")}</table>
 <p>Falhas seguidas na consulta: ${falhas}.${detalhe}</p>
+<h2>Onde já teve vacina</h2>
+<p>Dias com pelo menos uma consulta: ${diasConsultados}.</p>
+<table><tr><th>Unidade</th><th>Zona</th><th>Dias</th><th>Datas</th></tr>${historico.join("")}</table>
 </div>`,
   });
 }
