@@ -1,0 +1,38 @@
+export const API = "https://deolhonafila-api.smsprefeiturasp.com.br/api/dados";
+export const ZONAS = ["CENTRO", "NORTE", "SUL", "LESTE", "OESTE"];
+
+const posicao = (zona) => (ZONAS.indexOf(zona) + 1) || ZONAS.length + 1;
+const comparar = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+export function extrairUnidades(dados) {
+  if (!Array.isArray(dados) || !dados.length) throw new Error("a API não devolveu nenhuma unidade");
+
+  const unidades = [];
+  for (const u of dados) {
+    // A API manda as vacinas como JSON dentro de string.
+    const vacinas = typeof u.vacinas === "string" ? JSON.parse(u.vacinas) : u.vacinas;
+    const mpox = Object.values(vacinas ?? {})
+      .filter((v) => v.vacina.toUpperCase().includes("MPOX"))
+      .map((v) => ({ nome: v.vacina, disponibilidade: v.disponibilidade }));
+    if (!mpox.length) continue;
+    unidades.push({
+      cnes: String(u.cnes),
+      nome: u.unidade,
+      zona: u.coordenadoria,
+      distrito: u.distrito,
+      endereco: u.endereco.trim().replace(/\s+/g, " "),
+      fila: u.indice_fila,
+      informadoEm: u.last_info,
+      mpox,
+      temVacina: mpox.some((v) => v.disponibilidade === 1),
+    });
+  }
+  // Zero unidades é rótulo alterado na origem, não falta de vacina.
+  if (!unidades.length) throw new Error("nenhuma unidade lista MPOX");
+
+  return unidades.sort((a, b) =>
+    b.temVacina - a.temVacina ||
+    posicao(a.zona) - posicao(b.zona) ||
+    comparar(a.distrito, b.distrito) ||
+    comparar(a.nome, b.nome));
+}

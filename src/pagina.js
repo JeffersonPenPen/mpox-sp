@@ -1,0 +1,176 @@
+import { cadastroDe, ehNova, ruaDe } from "./cadastro.js";
+import { ZONAS } from "./prefeitura.js";
+
+const TITULO = "POSTOS DE VACINAÇÃO MPOX";
+const FILAS = { "SEM FILA": 0, "FILA PEQUENA": 1, "FILA MÉDIA": 2, "FILA GRANDE": 3 };
+const DISPONIBILIDADE = { 0: "Indisponível", 1: "Disponível" };
+const ORDENS = [["distancia", "Distância"], ["zona", "Zona"], ["unidade", "Unidade"], ["fila", "Fila"]];
+const EVENTOS = {
+  visita: "Aberturas da página",
+  card: "Unidades abertas",
+  telefone: "Cliques no telefone",
+  mapa: "Cliques no mapa",
+  link: "Cliques nos links importantes",
+  copiar: "Copiar",
+  email: "Enviar por e-mail",
+  partilhar: "Compartilhar",
+  consulta: "Consultas à Prefeitura",
+};
+const LINKS = [
+  ["O que é mpox, sintomas e quem pode se vacinar (Ministério da Saúde)",
+    "https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/m/mpox"],
+  ["Perguntas frequentes (Ministério da Saúde)",
+    "https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/m/mpox/faq"],
+  ["Prevenção e cuidados, folheto em PDF (Ministério da Saúde)",
+    "https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/m/mpox/publicacoes/prevencao-e-o-melhor-cuidado.pdf"],
+  ["Orientações de dezembro de 2026 e critérios de vacinação (Ministério da Saúde)",
+    "https://www.gov.br/saude/pt-br/assuntos/noticias/2026/dezembro/mpox-ministerio-da-saude-reforca-prevencao-e-assistencia-para-festas-de-fim-de-ano-e-carnaval"],
+  ["Vacinação contra a mpox na cidade (Prefeitura de São Paulo)",
+    "https://prefeitura.sp.gov.br/web/saude/w/vacina%C3%A7%C3%A3o-contra-a-mpox"],
+  ["De Olho na Fila (Prefeitura de São Paulo)",
+    "https://deolhonafila.prefeitura.sp.gov.br/"],
+];
+
+const ILUSTRACAO = `<div class="arte">
+  <p>A gente cuida da gente.</p>
+  <svg viewBox="0 0 336 160" aria-hidden="true">
+    <g><circle cx="32" cy="32" r="11" fill="#00a8e8"/><path d="M8 170V80a24 24 0 0 1 48 0V170" fill="none" stroke="#00a8e8" stroke-width="15"/></g>
+    <g><circle cx="82" cy="60" r="13" fill="#5446ee"/><path d="M36 170V132a46 46 0 0 1 92 0V170" fill="none" stroke="#5446ee" stroke-width="15"/></g>
+    <g><circle cx="136" cy="13" r="12" fill="#1788ff"/><path d="M108 170V66a28 28 0 0 1 56 0V170" fill="none" stroke="#1788ff" stroke-width="15"/></g>
+    <g><circle cx="190" cy="82" r="11" fill="#00b0c4"/><path d="M146 170V150a44 44 0 0 1 88 0V170" fill="none" stroke="#00b0c4" stroke-width="15"/></g>
+    <g><circle cx="257" cy="21" r="14" fill="#2456f0"/><path d="M211 170V94a46 46 0 0 1 92 0V170" fill="none" stroke="#2456f0" stroke-width="15"/></g>
+    <g><circle cx="306" cy="49" r="10" fill="#00aee6"/><path d="M284 170V94a22 22 0 0 1 44 0V170" fill="none" stroke="#00aee6" stroke-width="15"/></g>
+  </svg>
+</div>`;
+
+const ENTIDADES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" };
+const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ENTIDADES[c]);
+const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1).toLowerCase();
+const contarUnidades = (n) => `${n} Unidade${n === 1 ? "" : "s"}`;
+const formatarData = (instante) => new Date(instante)
+  .toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+
+function moldura({ titulo, topo = "", ilustracao = "", corpo, script = "" }) {
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${titulo}</title>
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="preload" href="/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+${script}
+</head>
+<body>
+<header><div class="miolo"><div><h1>${titulo}</h1>${topo}</div>${ilustracao}</div></header>
+<main class="miolo">${corpo}</main>
+<footer><div class="miolo">
+<p>Disponibilidade das vacinas: dados do De Olho na Fila, da Prefeitura de São Paulo. Site independente, sem vínculo com a Prefeitura.</p>
+<p>Criado por <a href="https://github.com/JeffersonPenPen" target="_blank" rel="noopener">Jefferson Melo</a> - <a href="mailto:contato@mpox.ia.br">contato@mpox.ia.br</a></p>
+<nav aria-label="Informações legais"><a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a><a href="/aviso-legal" target="_blank" rel="noopener">Aviso legal e fontes</a></nav>
+</div></footer>
+</body>
+</html>`;
+}
+
+const NOTAS = `<section class="notas">
+<p class="ligue">Ligue antes de ir: confirme estoque, dose, público atendido e funcionamento em feriados.</p>
+<h2>LINKS IMPORTANTES</h2>
+<ul>${LINKS.map(([texto, url]) => `<li><a href="${url}" target="_blank" rel="noopener">${texto}</a></li>`).join("")}</ul>
+</section>`;
+
+function situacao({ fila, temVacina }) {
+  const fechada = fila.startsWith("FORA DO HOR");
+  const texto = fechada ? "Fora do horário" : escapar(capitalizar(fila));
+  if (!temVacina) return `<span>${texto}</span>`;
+  return fechada ? `<b class="fechada">${texto}</b>` : `<b>${texto}</b>`;
+}
+
+function dataCurta(informadoEm) {
+  const partes = informadoEm.match(/^(\d\d\/\d\d)\/\d{4} (\d\d):(\d\d)/);
+  if (!partes) return "";
+  const [, dia, hora, minuto] = partes;
+  return `<span class="linha"><span>Informado em ${dia}, ${hora}h${minuto}</span></span>`;
+}
+
+function cartao(unidade, i, extras) {
+  const { nome, zona, distrito, endereco, fila, informadoEm, mpox, temVacina, cnes } = unidade;
+  const { lat, lon, telefone, horario } = cadastroDe(cnes, extras);
+  const destino = encodeURIComponent(`${nome}, ${ruaDe(endereco)}, ${distrito}, São Paulo`);
+  const posicao = lat === null ? "" : ` data-lat="${lat}" data-lon="${lon}"`;
+  const contato = telefone && `<dt>Telefone (CNES)</dt><dd><a href="tel:${telefone.replace(/\D/g, "")}">${escapar(telefone)}</a></dd>`;
+  const vacinas = mpox.map((v) => `<dt>${escapar(v.nome)}</dt><dd>${DISPONIBILIDADE[v.disponibilidade] ?? "Não ofertada"}</dd>`).join("");
+  const nomeZona = escapar(capitalizar(zona));
+
+  return `<li class="card ${temVacina ? "tem" : "sem"} z-${nomeZona.toLowerCase()}" data-zona="${nomeZona}" data-fila="${FILAS[fila] ?? 4}"${posicao}>
+<button type="button" aria-expanded="false" aria-controls="d${i}">
+<strong>${escapar(nome)}</strong>
+<span class="linha"><span><i class="cor" aria-hidden="true"></i>${nomeZona}, ${escapar(distrito)}</span></span>
+<span class="linha"><span>${temVacina ? "Disponível" : "Sem vacina"}</span><b class="dist"></b></span>
+<span class="linha">${situacao(unidade)}${ehNova(cnes) ? "<b>Nova na lista</b>" : ""}</span>
+${dataCurta(informadoEm)}
+</button>
+<div class="detalhe" id="d${i}"><dl>
+<dt>Endereço</dt><dd>${escapar(endereco)}</dd>
+<dt>Atendimento</dt><dd>${escapar(horario)}</dd>${contato}${vacinas}
+<dt>Informado pela unidade em</dt><dd>${escapar(informadoEm)}</dd></dl>
+<a href="https://www.google.com/maps/search/?api=1&amp;query=${destino}" target="_blank" rel="noopener">Abrir no mapa</a></div>
+</li>`;
+}
+
+export function paginaPostos({ unidades, consultadoEm, extras }) {
+  const novas = unidades.filter((u) => ehNova(u.cnes)).map((u) => u.nome);
+  const ordens = ORDENS.map(([valor, rotulo], i) =>
+    `<label><input type="radio" name="ordem" value="${valor}"${i ? "" : " checked"}><span>${rotulo}</span></label>`);
+  const legenda = ZONAS.map((z) =>
+    `<span class="z-${z.toLowerCase()}"><i class="cor" aria-hidden="true"></i>${capitalizar(z)}</span>`);
+
+  return moldura({
+    titulo: TITULO,
+    ilustracao: ILUSTRACAO,
+    script: '<script src="/pagina.js" defer></script>',
+    topo: `<p>Unidades: <b>${contarUnidades(unidades.length)}</b></p>
+<p>Unidades com Doses Disponíveis: <b>${contarUnidades(unidades.filter((u) => u.temVacina).length)}</b></p>
+${novas.length ? `<p>Novas na lista: <b>${escapar(novas.join(", "))}</b></p>` : ""}
+<p class="hora">Última atualização: ${formatarData(consultadoEm).replace(", ", " às ")}</p>`,
+    corpo: `<p id="velho" role="alert" data-quando="${consultadoEm}" hidden></p>
+<div class="barra">
+<fieldset><legend>Organizar por</legend>${ordens.join("")}</fieldset>
+<button id="local" type="button">Usar minha localização</button>
+<button id="selecionar" type="button" aria-pressed="false">Selecionar</button>
+</div>
+<p id="aviso" role="status"></p>
+<div class="legenda">${legenda.join("")}</div>
+<div id="cards"><ul class="grade">${unidades.map((u, i) => cartao(u, i, extras)).join("")}</ul></div>
+<div id="acoes" hidden>
+<span role="status"></span>
+<button id="copiar" class="enviar" type="button">Copiar</button>
+<button id="email" class="enviar" type="button">Enviar por e-mail</button>
+<button id="partilhar" class="enviar" type="button">Compartilhar</button>
+<button id="cancelar" type="button">Cancelar</button>
+</div>
+${NOTAS}`,
+  });
+}
+
+export const paginaIndisponivel = () => moldura({
+  titulo: TITULO,
+  topo: "<p>A consulta falhou. Não dá para saber a disponibilidade agora.</p>",
+  corpo: `<p><a class="recarregar" href="/">Tentar de novo</a></p>${NOTAS}`,
+});
+
+export function paginaNumeros({ hoje, semana, total, falhas, ultimaFalha }) {
+  const linhas = Object.entries(EVENTOS).map(([evento, rotulo]) =>
+    `<tr><td>${rotulo}</td>${[hoje, semana, total].map((soma) => `<td>${soma[evento] ?? 0}</td>`).join("")}</tr>`);
+  const detalhe = ultimaFalha ? ` Última falha: ${formatarData(ultimaFalha.quando)}, ${escapar(ultimaFalha.motivo)}.` : "";
+  return moldura({
+    titulo: "Números",
+    corpo: `<div class="texto">
+<p><a href="/">Voltar aos postos</a></p>
+<table><tr><th></th><th>Hoje</th><th>7 dias</th><th>Total</th></tr>${linhas.join("")}</table>
+<p>Falhas seguidas na consulta: ${falhas}.${detalhe}</p>
+</div>`,
+  });
+}

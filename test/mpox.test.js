@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { descreverHorario } from "../src/cadastro.js";
+import { paginaPostos } from "../src/pagina.js";
+import { extrairUnidades } from "../src/prefeitura.js";
+
+const unidade = (nome, zona, vacina, disponibilidade, extras = {}) => ({
+  unidade: nome, cnes: "0", coordenadoria: zona, distrito: "D", endereco: "Rua <X>,  1",
+  indice_fila: "SEM FILA", last_info: "23/12/2026 19:01",
+  vacinas: JSON.stringify({ 1: { vacina, disponibilidade } }), ...extras,
+});
+const pagina = (dados) => paginaPostos({ unidades: extrairUnidades(dados), consultadoEm: 0, extras: {} });
+
+test("só entram unidades com MPOX, e as disponíveis vêm primeiro", () => {
+  const unidades = extrairUnidades([
+    unidade("B", "CENTRO", "MPOX", 0),
+    unidade("C", "SUL", "INFLUENZA", 1),
+    unidade("D", "SUL", "MPOX", 2),
+    unidade("A", "OESTE", "Mpox - 2ª dose", 1),
+  ]);
+  assert.deepEqual(unidades.map((u) => [u.nome, u.temVacina]), [["A", true], ["B", false], ["D", false]]);
+});
+
+test("resposta estranha vira erro, nunca 'nenhuma disponível'", () => {
+  for (const ruim of [[], {}, null, [unidade("C", "SUL", "INFLUENZA", 1)]]) {
+    assert.throws(() => extrairUnidades(ruim));
+  }
+});
+
+test("texto vindo da API é escapado", () => {
+  const html = pagina([unidade(`<img src=x onerror="a">'`, "SUL", "MPOX", 1)]);
+  assert.ok(!html.includes("<img"));
+  assert.ok(html.includes("Rua &lt;X&gt;, 1"));
+});
+
+test("fora do horário só ganha destaque quando há vacina", () => {
+  const fechada = { indice_fila: "FORA DO HORÁRIO DE FUNCIONAMENTO DA UNIDADE" };
+  assert.match(pagina([unidade("A", "SUL", "MPOX", 1, fechada)]), /<b class="fechada">Fora do horário/);
+  assert.match(pagina([unidade("A", "SUL", "MPOX", 0, fechada)]), /<span>Fora do horário/);
+});
+
+test("horários iguais em dias seguidos são agrupados", () => {
+  const dia = (diaSemana, hrInicioAtendimento, hrFimAtendimento) => ({ diaSemana, hrInicioAtendimento, hrFimAtendimento });
+  assert.equal(descreverHorario([
+    dia("Segunda-Feira", "07:00", "19:00"),
+    dia("Terça-Feira", "07:00", "19:00"),
+    dia("Sábado", "08:00", "12:30"),
+  ]), "Segunda a terça, 7h às 19h; Sábado, 8h às 12h30");
+  assert.equal(descreverHorario([]), "Não informado");
+});

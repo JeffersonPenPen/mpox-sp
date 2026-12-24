@@ -1,0 +1,55 @@
+# Postos de vacinação MPOX em São Paulo
+
+Site que mostra quais unidades de saúde da cidade de São Paulo têm vacina contra a mpox, com endereço, telefone, horário, fila e distância: [mpox.ia.br](https://mpox.ia.br).
+
+Projeto independente, sem vínculo com a Prefeitura.
+
+## De onde vêm os dados
+
+- **Disponibilidade, fila e endereço:** [De Olho na Fila](https://deolhonafila.prefeitura.sp.gov.br/), da Prefeitura de São Paulo.
+- **Telefone e horário:** [CNES](https://cnes.datasus.gov.br/).
+- **Posição:** CNES e [OpenStreetMap](https://www.openstreetmap.org/copyright).
+
+## Como funciona
+
+Um Cloudflare Worker monta a página, e um Durable Object guarda a última consulta.
+
+- A API da Prefeitura recebe no máximo uma consulta por hora, disparada pela primeira visita depois desse prazo. Os demais visitantes veem a cópia guardada.
+- Se a consulta falha, o site mantém os últimos dados e espera 1, 2 e depois 4 horas para tentar de novo. Dados com mais de 2 horas geram um aviso na página.
+- Se uma unidade nova passa a listar a vacina, telefone, horário e posição são buscados automaticamente.
+
+## Privacidade
+
+Sem cookies nem cadastro. A distância é calculada no navegador, e a localização não sai do aparelho. O site conta apenas totais por dia, visíveis em `/numeros` com senha.
+
+## Desenvolvimento
+
+Requer Node.js 22 ou mais recente.
+
+```sh
+npm install
+npm test
+npm run dev
+```
+
+Para abrir `/numeros` localmente, crie `.dev.vars` com `SENHA_NUMEROS=...`. O usuário é `jeff`.
+
+Publicação:
+
+```sh
+npm run deploy
+npx wrangler secret put SENHA_NUMEROS
+```
+
+## Organização
+
+| Caminho | Conteúdo |
+|---|---|
+| `src/worker.js` | Rotas, cabeçalhos de segurança e cópia dos dados |
+| `src/estado.js` | Última consulta, intervalo entre consultas e contadores |
+| `src/prefeitura.js` | Leitura da API da Prefeitura |
+| `src/cadastro.js`, `src/cadastro.json` | Telefone, horário e posição das unidades |
+| `src/pagina.js` | HTML |
+| `publico/` | Estilo, script do navegador, páginas legais, fonte e ícones |
+
+A fonte Gabarito é distribuída sob a [SIL Open Font License](publico/gabarito-OFL.txt).
