@@ -87,10 +87,13 @@ async function senhaCorreta(req, env) {
 }
 
 async function rotaClique(req, env, ctx, estado, ip) {
-  const evento = (await req.text()).slice(0, 20);
-  const valido = CLIQUES.has(evento) && req.headers.get("Sec-Fetch-Site") === "same-origin";
-  if (valido && (await env.LIMITE_CLIQUES.limit({ key: ip })).success) {
-    ctx.waitUntil(estado.contar(evento).catch(() => {}));
+  // Origem, tamanho e limite são conferidos antes de ler o corpo.
+  const aceito = req.headers.get("Sec-Fetch-Site") === "same-origin" &&
+    Number(req.headers.get("Content-Length")) <= 20 &&
+    (await env.LIMITE_CLIQUES.limit({ key: ip })).success;
+  if (aceito) {
+    const evento = await req.text();
+    if (CLIQUES.has(evento)) ctx.waitUntil(estado.contar(evento).catch(() => {}));
   }
   return new Response(null, { status: 204 });
 }

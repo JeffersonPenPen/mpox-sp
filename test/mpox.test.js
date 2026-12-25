@@ -33,6 +33,16 @@ test("texto vindo da API é escapado", () => {
   assert.ok(html.includes("Rua &lt;X&gt;, 1"));
 });
 
+test("a página traz descrição e endereço canônico para os buscadores", () => {
+  const html = pagina([unidade("A", "SUL", "MPOX", 1)]);
+  assert.match(html, /<meta name="description" content="[^"]{70,170}">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/mpox\.ia\.br\/">/);
+});
+
+test("unidade sem endereço não derruba a lista", () => {
+  assert.match(pagina([unidade("A", "SUL", "MPOX", 1, { endereco: null })]), /<strong>A<\/strong>/);
+});
+
 test("fora do horário só ganha destaque quando há vacina", () => {
   const fechada = { indice_fila: "FORA DO HORÁRIO DE FUNCIONAMENTO DA UNIDADE" };
   assert.match(pagina([unidade("A", "SUL", "MPOX", 1, fechada)]), /<b class="fechada">Fora do horário/);

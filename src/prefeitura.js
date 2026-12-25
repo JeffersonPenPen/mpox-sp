@@ -20,7 +20,7 @@ export function extrairUnidades(dados) {
       nome: u.unidade,
       zona: u.coordenadoria,
       distrito: u.distrito,
-      endereco: u.endereco.trim().replace(/\s+/g, " "),
+      endereco: (u.endereco ?? "").trim().replace(/\s+/g, " "),
       fila: u.indice_fila,
       informadoEm: u.last_info,
       mpox,

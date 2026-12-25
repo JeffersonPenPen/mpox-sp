@@ -2,6 +2,17 @@ import { cadastroDe, ehNova, ruaDe } from "./cadastro.js";
 import { ZONAS } from "./prefeitura.js";
 
 const TITULO = "POSTOS DE VACINAÇÃO MPOX";
+const TITULO_BUSCA = "Vacina mpox em São Paulo: postos com doses disponíveis";
+const DESCRICAO = "Veja quais postos de São Paulo têm vacina contra a mpox (varíola dos macacos), " +
+  "com endereço, telefone, horário, fila e distância. Dados da Prefeitura.";
+const BUSCA = `<meta name="description" content="${DESCRICAO}">
+<link rel="canonical" href="https://mpox.ia.br/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://mpox.ia.br/">
+<meta property="og:title" content="${TITULO_BUSCA}">
+<meta property="og:description" content="${DESCRICAO}">
+<meta property="og:image" content="https://mpox.ia.br/icone.png">`;
 const FILAS = { "SEM FILA": 0, "FILA PEQUENA": 1, "FILA MÉDIA": 2, "FILA GRANDE": 3 };
 const DISPONIBILIDADE = { 0: "Indisponível", 1: "Disponível" };
 const ORDENS = [["distancia", "Distância"], ["zona", "Zona"], ["unidade", "Unidade"], ["fila", "Fila"]];
@@ -50,18 +61,18 @@ const contarUnidades = (n) => `${n} Unidade${n === 1 ? "" : "s"}`;
 const formatarData = (instante) => new Date(instante)
   .toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
-function moldura({ titulo, topo = "", ilustracao = "", corpo, script = "" }) {
+function moldura({ titulo, tituloAba = titulo, topo = "", ilustracao = "", corpo, cabeca = "" }) {
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${titulo}</title>
+<title>${tituloAba}</title>
 <link rel="icon" href="/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icone.png">
 <link rel="preload" href="/gabarito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/estilo.css">
-${script}
+${cabeca}
 </head>
 <body>
 <header><div class="miolo"><div><h1>${titulo}</h1>${topo}</div>${ilustracao}</div></header>
@@ -130,7 +141,8 @@ export function paginaPostos({ unidades, consultadoEm, extras }) {
   return moldura({
     titulo: TITULO,
     ilustracao: ILUSTRACAO,
-    script: '<script src="/pagina.js" defer></script>',
+    tituloAba: TITULO_BUSCA,
+    cabeca: `${BUSCA}\n<script src="/pagina.js" defer></script>`,
     topo: `<p class="so-largo">Unidades: <b>${contarUnidades(unidades.length)}</b></p>
 <p>Unidades com Doses Disponíveis: <b>${contarUnidades(unidades.filter((u) => u.temVacina).length)}</b></p>
 ${novas.length ? `<p>Novas na lista: <b>${escapar(novas.join(", "))}</b></p>` : ""}
@@ -171,6 +183,7 @@ export function paginaNumeros({ hoje, semana, total, falhas, ultimaFalha, diasCo
   });
   return moldura({
     titulo: "Números",
+    cabeca: '<meta name="robots" content="noindex">',
     corpo: `<div class="texto">
 <p><a href="/">Voltar aos postos</a></p>
 <table><tr><th></th><th>Hoje</th><th>7 dias</th><th>Total</th></tr>${linhas.join("")}</table>
