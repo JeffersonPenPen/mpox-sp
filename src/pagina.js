@@ -1,5 +1,5 @@
 import { cadastroDe, ehNova, ruaDe } from "./cadastro.js";
-import { ZONAS } from "./prefeitura.js";
+import { estaFechada, proximaConsulta, ZONAS } from "./prefeitura.js";
 
 const TITULO = "POSTOS DE VACINAÇÃO MPOX";
 const TITULO_BUSCA = "Vacina mpox em São Paulo: postos com doses disponíveis";
@@ -93,7 +93,7 @@ const NOTAS = `<section class="notas">
 </section>`;
 
 function situacao({ fila, temVacina }) {
-  const fechada = fila.startsWith("FORA DO HOR");
+  const fechada = estaFechada({ fila });
   const texto = fechada ? "Fora do horário" : escapar(capitalizar(fila));
   if (!temVacina) return `<span>${texto}</span>`;
   return fechada ? `<b class="fechada">${texto}</b>` : `<b>${texto}</b>`;
@@ -147,7 +147,7 @@ export function paginaPostos({ unidades, consultadoEm, extras }) {
 <p>Unidades com Doses Disponíveis: <b>${contarUnidades(unidades.filter((u) => u.temVacina).length)}</b></p>
 ${novas.length ? `<p>Novas na lista: <b>${escapar(novas.join(", "))}</b></p>` : ""}
 <p class="hora">Última atualização: ${formatarData(consultadoEm).replace(", ", " às ")}</p>`,
-    corpo: `<p id="velho" role="alert" data-quando="${consultadoEm}" hidden></p>
+    corpo: `<p id="velho" role="alert" data-quando="${consultadoEm}" data-limite="${proximaConsulta(consultadoEm, unidades) + 3_600_000}" hidden></p>
 <div class="barra">
 <fieldset><legend><span class="so-largo">Organizar por</span><span class="so-estreito">CONSULTAR POR</span></legend>${ordens.join("")}</fieldset>
 <button id="local" type="button">Usar minha localização</button>
@@ -173,7 +173,15 @@ export const paginaIndisponivel = () => moldura({
   corpo: `<p><a class="recarregar" href="/">Tentar de novo</a></p>${NOTAS}`,
 });
 
-export function paginaNumeros({ hoje, semana, total, falhas, ultimaFalha, diasConsultados, diasComVacina }) {
+function tabelaVisitas(titulo, linhas) {
+  const corpo = linhas.map(({ valor, hoje, semana, total }) =>
+    `<tr><td>${escapar(valor)}</td><td>${hoje}</td><td>${semana}</td><td>${total}</td></tr>`);
+  return `<h2>${titulo}</h2>
+${corpo.length ? `<table><tr><th></th><th>Hoje</th><th>7 dias</th><th>Total</th></tr>${corpo.join("")}</table>` : "<p>Nenhuma visita registrada ainda.</p>"}`;
+}
+
+export function paginaNumeros(numeros) {
+  const { hoje, semana, total, origens, lugares, aparelhos, falhas, ultimaFalha, diasConsultados, diasComVacina } = numeros;
   const linhas = Object.entries(EVENTOS).map(([evento, rotulo]) =>
     `<tr><td>${rotulo}</td>${[hoje, semana, total].map((soma) => `<td>${soma[evento] ?? 0}</td>`).join("")}</tr>`);
   const detalhe = ultimaFalha ? ` Última falha: ${formatarData(ultimaFalha.quando)}, ${escapar(ultimaFalha.motivo)}.` : "";
@@ -187,6 +195,11 @@ export function paginaNumeros({ hoje, semana, total, falhas, ultimaFalha, diasCo
     corpo: `<div class="texto">
 <p><a href="/">Voltar aos postos</a></p>
 <table><tr><th></th><th>Hoje</th><th>7 dias</th><th>Total</th></tr>${linhas.join("")}</table>
+${tabelaVisitas("De onde vieram", origens)}
+${tabelaVisitas("Lugar aproximado", lugares)}
+${tabelaVisitas("Aparelho", aparelhos)}
+<p>Origem, lugar e aparelho são contados desde 25/12/2026.</p>
+<h2>Consulta à Prefeitura</h2>
 <p>Falhas seguidas na consulta: ${falhas}.${detalhe}</p>
 <h2>Onde já teve vacina</h2>
 <p>Dias com pelo menos uma consulta: ${diasConsultados}.</p>

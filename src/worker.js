@@ -2,6 +2,7 @@ import { buscarCadastro, ehNova } from "./cadastro.js";
 import { paginaIndisponivel, paginaNumeros, paginaPostos } from "./pagina.js";
 import { API, extrairUnidades } from "./prefeitura.js";
 import { buscarJson } from "./rede.js";
+import { nomearAparelho, nomearLugar, nomearOrigem } from "./visita.js";
 
 export { Estado } from "./estado.js";
 
@@ -89,11 +90,18 @@ async function senhaCorreta(req, env) {
 async function rotaClique(req, env, ctx, estado, ip) {
   // Origem, tamanho e limite são conferidos antes de ler o corpo.
   const aceito = req.headers.get("Sec-Fetch-Site") === "same-origin" &&
-    Number(req.headers.get("Content-Length")) <= 20 &&
+    Number(req.headers.get("Content-Length")) <= 100 &&
     (await env.LIMITE_CLIQUES.limit({ key: ip })).success;
   if (aceito) {
-    const evento = await req.text();
-    if (CLIQUES.has(evento)) ctx.waitUntil(estado.contar(evento).catch(() => {}));
+    const [evento, origem = ""] = (await req.text()).split(" ");
+    const contagem = evento === "visita"
+      ? estado.contarVisita({
+        origem: nomearOrigem(origem),
+        lugar: nomearLugar(req.cf),
+        aparelho: nomearAparelho(req.headers.get("User-Agent")),
+      })
+      : CLIQUES.has(evento) && estado.contar(evento);
+    if (contagem) ctx.waitUntil(contagem.catch(() => {}));
   }
   return new Response(null, { status: 204 });
 }
@@ -120,8 +128,8 @@ async function rotaPostos(req, env, ctx, estado) {
 
 export default {
   async fetch(req, env, ctx) {
-    const { hostname, pathname } = new URL(req.url);
-    if (hostname.startsWith("www.")) return Response.redirect(`https://${hostname.slice(4)}${pathname}`, 301);
+    const { hostname, pathname, search } = new URL(req.url);
+    if (hostname.startsWith("www.")) return Response.redirect(`https://${hostname.slice(4)}${pathname}${search}`, 301);
 
     const ip = req.headers.get("CF-Connecting-IP") ?? "";
     const estado = env.ESTADO.getByName("unico");

@@ -244,7 +244,7 @@ $("partilhar").addEventListener("click", () => {
 
 function avisarIdade() {
   const horas = Math.floor((Date.now() - $("velho").dataset.quando) / 3_600_000);
-  $("velho").hidden = horas < 2;
+  $("velho").hidden = Date.now() < $("velho").dataset.limite; // uma hora depois da próxima consulta prevista
   $("velho").textContent = `Atenção: estes dados têm ${horas} horas e podem ter mudado.`;
 }
 
@@ -252,4 +252,15 @@ setInterval(avisarIdade, 60_000);
 avisarIdade();
 organizar();
 localizar();
-contar("visita");
+
+// Só o domínio de origem ou a marca do link (/?de=whatsapp) é enviado, nunca o endereço completo.
+function origem() {
+  const marca = new URLSearchParams(location.search).get("de");
+  if (marca) {
+    history.replaceState(null, "", location.pathname); // quem copiar o endereço não leva a marca junto
+    return marca;
+  }
+  return URL.canParse(document.referrer) ? new URL(document.referrer).hostname : "";
+}
+
+contar(`visita ${origem().replaceAll(" ", "").slice(0, 60)}`.trim());

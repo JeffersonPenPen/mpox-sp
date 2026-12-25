@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { descreverHorario } from "../src/cadastro.js";
 import { paginaPostos } from "../src/pagina.js";
-import { extrairUnidades } from "../src/prefeitura.js";
+import { extrairUnidades, proximaConsulta } from "../src/prefeitura.js";
+import { nomearAparelho, nomearLugar, nomearOrigem } from "../src/visita.js";
 
 const unidade = (nome, zona, vacina, disponibilidade, extras = {}) => ({
   unidade: nome, cnes: "0", coordenadoria: zona, distrito: "D", endereco: "Rua <X>,  1",
@@ -47,6 +48,39 @@ test("fora do horário só ganha destaque quando há vacina", () => {
   const fechada = { indice_fila: "FORA DO HORÁRIO DE FUNCIONAMENTO DA UNIDADE" };
   assert.match(pagina([unidade("A", "SUL", "MPOX", 1, fechada)]), /<b class="fechada">Fora do horário/);
   assert.match(pagina([unidade("A", "SUL", "MPOX", 0, fechada)]), /<span>Fora do horário/);
+});
+
+test("com tudo fechado, a próxima consulta é às 7h; aberto, em uma hora", () => {
+  const fechada = { fila: "FORA DO HORÁRIO DE FUNCIONAMENTO DA UNIDADE" };
+  const proxima = (quando, ...unidades) =>
+    new Date(proximaConsulta(Date.parse(`${quando}:00-03:00`), unidades)).toISOString();
+  const casos = [
+    ["2026-12-28T20:10", "2026-12-29T07:00"], // noite
+    ["2026-12-29T00:40", "2026-12-29T07:00"], // madrugada
+    ["2026-12-29T07:00", "2026-12-29T08:00"], // abertura ainda não marcada
+    ["2026-12-25T10:00", "2026-12-26T07:00"], // feriado
+    ["2026-12-26T07:00", "2026-12-27T07:00"], // sábado
+    ["2026-12-27T07:00", "2026-12-28T07:00"], // domingo
+  ];
+  for (const [quando, esperado] of casos) {
+    assert.equal(proxima(quando, fechada, fechada), new Date(`${esperado}:00-03:00`).toISOString(), quando);
+  }
+  assert.equal(proxima("2026-12-28T19:10", fechada, { fila: "SEM FILA" }), new Date("2026-12-28T20:10:00-03:00").toISOString());
+});
+
+test("origem, lugar e aparelho viram nomes legíveis", () => {
+  const origens = {
+    "": "Direto ou não informado", "www.google.com.br": "Google", "com.google.android.googlequicksearchbox": "Google",
+    "l.instagram.com": "Instagram", whatsapp: "WhatsApp", "t.co": "X (Twitter)", "t.me": "Telegram",
+    "www.metropoles.com": "metropoles.com", "netflix.com": "netflix.com", "<script>": "Outros",
+  };
+  for (const [texto, nome] of Object.entries(origens)) assert.equal(nomearOrigem(texto), nome, texto);
+  assert.equal(nomearLugar({ country: "BR", city: "São Paulo", regionCode: "SP" }), "São Paulo, SP");
+  assert.equal(nomearLugar({ country: "PT", city: "Lisboa" }), "Portugal");
+  assert.equal(nomearLugar({ country: "T1" }), "Não identificado");
+  assert.equal(nomearLugar(undefined), "Não identificado");
+  assert.equal(nomearAparelho("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0) Mobile/15E148"), "Celular ou tablet");
+  assert.equal(nomearAparelho("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "Computador");
 });
 
 test("horários iguais em dias seguidos são agrupados", () => {

@@ -14,15 +14,17 @@ Projeto independente, sem vínculo com a Prefeitura.
 
 Um Cloudflare Worker monta a página, e um Durable Object guarda a última consulta.
 
-- A API da Prefeitura recebe no máximo uma consulta por hora, disparada pela primeira visita depois desse prazo. Os demais visitantes veem a cópia guardada.
+- A API da Prefeitura recebe no máximo uma consulta por hora, disparada pela primeira visita depois desse prazo. Com todas as unidades fechadas (noite, fim de semana e feriado), a próxima fica para as 7h do dia seguinte. Os demais visitantes veem a cópia guardada.
 - Quem dispara a consulta espera no máximo 1,5 segundo; se a Prefeitura demorar mais, vê os últimos dados, e a atualização termina em segundo plano.
-- Se a consulta falha, o site mantém os últimos dados e espera 1, 2 e depois 4 horas para tentar de novo. Dados com mais de 2 horas geram um aviso na página.
+- Se a consulta falha, o site mantém os últimos dados e espera 1, 2 e depois 4 horas para tentar de novo. Uma hora de atraso em relação à consulta prevista gera um aviso na página.
 - Cada consulta fica registrada por unidade (disponibilidade, fila e horário informado). `/numeros` mostra em que dias cada uma teve vacina.
 - Se uma unidade nova passa a listar a vacina, telefone, horário e posição são buscados automaticamente.
 
 ## Privacidade
 
-Sem cookies nem cadastro. A distância é calculada no navegador, e a localização não sai do aparelho. O site conta apenas totais por dia, visíveis em `/numeros` com senha.
+Sem cookies nem cadastro. A distância é calculada no navegador, e a localização não sai do aparelho. O site conta apenas totais por dia, visíveis em `/numeros` com senha: aberturas, cliques, domínio de origem, cidade ou país aproximados e tipo de aparelho, cada um somado em separado e sem endereço IP.
+
+Para medir uma divulgação, use um link marcado, como `https://mpox.ia.br/?de=whatsapp`.
 
 ## Desenvolvimento
 
@@ -51,6 +53,7 @@ npx wrangler secret put SENHA_NUMEROS
 | `src/estado.js` | Última consulta, intervalo entre consultas e contadores e histórico |
 | `src/prefeitura.js` | Leitura da API da Prefeitura |
 | `src/cadastro.js`, `src/cadastro.json` | Telefone, horário e posição das unidades |
+| `src/visita.js` | Nome da origem, do lugar e do aparelho de cada visita |
 | `src/pagina.js` | HTML |
 | `publico/` | Estilo, script do navegador, páginas legais, fonte e ícones |
 
