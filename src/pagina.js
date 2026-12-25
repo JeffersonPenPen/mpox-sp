@@ -57,7 +57,7 @@ const ILUSTRACAO = `<div class="arte">
 const ENTIDADES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" };
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ENTIDADES[c]);
 const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1).toLowerCase();
-const contarUnidades = (n) => `${n} Unidade${n === 1 ? "" : "s"}`;
+const contarUnidades = (n) => `${n} unidade${n === 1 ? "" : "s"}`;
 const formatarData = (instante) => new Date(instante)
   .toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
@@ -143,8 +143,8 @@ export function paginaPostos({ unidades, consultadoEm, extras }) {
     ilustracao: ILUSTRACAO,
     tituloAba: TITULO_BUSCA,
     cabeca: `${BUSCA}\n<script src="/pagina.js" defer></script>`,
-    topo: `<p class="so-largo">Unidades: <b>${contarUnidades(unidades.length)}</b></p>
-<p>Unidades com Doses Disponíveis: <b>${contarUnidades(unidades.filter((u) => u.temVacina).length)}</b></p>
+    topo: `<p class="so-largo">Onde se vacinar?: <b>${contarUnidades(unidades.length)}</b></p>
+<p>Postos com doses disponíveis: <b>${contarUnidades(unidades.filter((u) => u.temVacina).length)}</b></p>
 ${novas.length ? `<p>Novas na lista: <b>${escapar(novas.join(", "))}</b></p>` : ""}
 <p class="hora">Última atualização: ${formatarData(consultadoEm).replace(", ", " às ")}</p>`,
     corpo: `<p id="velho" role="alert" data-quando="${consultadoEm}" data-limite="${proximaConsulta(consultadoEm, unidades) + 3_600_000}" hidden></p>
