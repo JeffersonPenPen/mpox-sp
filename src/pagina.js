@@ -143,7 +143,7 @@ export function paginaPostos({ unidades, consultadoEm, extras }) {
     ilustracao: ILUSTRACAO,
     tituloAba: TITULO_BUSCA,
     cabeca: `${BUSCA}\n<script src="/pagina.js" defer></script>`,
-    topo: `<p class="so-largo">Onde se vacinar?: <b>${contarUnidades(unidades.length)}</b></p>
+    topo: `<p class="so-largo">Onde se vacinar? <b>${contarUnidades(unidades.length)}</b></p>
 <p>Postos com doses disponíveis: <b>${contarUnidades(unidades.filter((u) => u.temVacina).length)}</b></p>
 ${novas.length ? `<p>Novas na lista: <b>${escapar(novas.join(", "))}</b></p>` : ""}
 <p class="hora">Última atualização: ${formatarData(consultadoEm).replace(", ", " às ")}</p>`,
