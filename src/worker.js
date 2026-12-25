@@ -12,7 +12,7 @@ const ESPERA_MAXIMA = 1500;
 
 const CABECALHOS = {
   "Content-Type": "text/html; charset=utf-8",
-  "Cache-Control": "no-store",
+  "Cache-Control": "no-store, no-transform", // sem no-transform, a Cloudflare injeta o medidor dela
   "Content-Security-Policy":
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; " +
     "font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

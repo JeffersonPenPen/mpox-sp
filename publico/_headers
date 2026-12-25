@@ -10,3 +10,9 @@
 
 /icone.*
   Cache-Control: public, max-age=2592000
+
+/privacidade
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
+/aviso-legal
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
