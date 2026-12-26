@@ -50,17 +50,18 @@ test("fora do horário só ganha destaque quando há vacina", () => {
   assert.match(pagina([unidade("A", "SUL", "MPOX", 0, fechada)]), /<span>Fora do horário/);
 });
 
-test("com tudo fechado, a próxima consulta é às 7h; aberto, em uma hora", () => {
+test("com tudo fechado, a próxima consulta é em 3 horas ou às 7h; aberto, em uma hora", () => {
   const fechada = { fila: "FORA DO HORÁRIO DE FUNCIONAMENTO DA UNIDADE" };
   const proxima = (quando, ...unidades) =>
     new Date(proximaConsulta(Date.parse(`${quando}:00-03:00`), unidades)).toISOString();
   const casos = [
-    ["2026-12-28T20:10", "2026-12-29T07:00"], // noite
-    ["2026-12-29T00:40", "2026-12-29T07:00"], // madrugada
+    ["2026-12-28T20:10", "2026-12-28T23:10"], // noite
+    ["2026-12-28T23:10", "2026-12-29T02:10"], // vira o dia
+    ["2026-12-29T05:10", "2026-12-29T07:00"], // não passa da abertura
     ["2026-12-29T07:00", "2026-12-29T08:00"], // abertura ainda não marcada
-    ["2026-12-25T10:00", "2026-12-26T07:00"], // feriado
-    ["2026-12-26T07:00", "2026-12-27T07:00"], // sábado
-    ["2026-12-27T07:00", "2026-12-28T07:00"], // domingo
+    ["2026-12-25T10:00", "2026-12-25T13:00"], // feriado
+    ["2026-12-26T07:00", "2026-12-26T10:00"], // sábado
+    ["2026-12-27T07:00", "2026-12-27T10:00"], // domingo
   ];
   for (const [quando, esperado] of casos) {
     assert.equal(proxima(quando, fechada, fechada), new Date(`${esperado}:00-03:00`).toISOString(), quando);

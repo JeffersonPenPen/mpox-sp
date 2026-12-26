@@ -30,6 +30,9 @@ const lerCopia = async () => (await caches.default.match(CHAVE_COPIA))?.json();
 const guardarCopia = (dados) =>
   caches.default.put(CHAVE_COPIA, Response.json(dados, { headers: { "Cache-Control": "max-age=86400" } }));
 
+// A API da Prefeitura não responde a conexões de fora do Brasil.
+const noBrasil = (req) => (req.cf?.country ?? "BR") === "BR";
+
 async function completarCadastros(estado, { unidades, extras }) {
   const faltam = unidades.filter((u) => ehNova(u.cnes) && !(u.cnes in extras)).slice(0, 5);
   for (const unidade of faltam) {
@@ -65,9 +68,7 @@ async function obterDados(req, env, ctx, estado) {
     }
   }
 
-  // A API da Prefeitura não responde a conexões de fora do Brasil.
-  const noBrasil = (req.cf?.country ?? "BR") === "BR";
-  if (Date.now() < dados.proxima || !noBrasil) return dados;
+  if (Date.now() < dados.proxima || !noBrasil(req)) return dados;
   if (!(await estado.reservarConsulta().catch(() => false))) return dados;
 
   const consulta = consultarPrefeitura(req, env, ctx, estado);
@@ -106,14 +107,31 @@ async function rotaClique(req, env, ctx, estado, ip) {
   return new Response(null, { status: 204 });
 }
 
-async function rotaNumeros(req, env, estado, ip) {
+/** Devolve a resposta de recusa, ou nada se a senha estiver certa. */
+async function barrarSemSenha(req, env, ip) {
   if (!(await env.LIMITE_SENHA.limit({ key: ip })).success) {
     return responder("Muitas tentativas. Espere um minuto.", 429);
   }
   if (!(await senhaCorreta(req, env))) {
     return responder("Acesso restrito", 401, { "WWW-Authenticate": 'Basic realm="numeros"' });
   }
-  return responder(paginaNumeros(await estado.numeros()));
+}
+
+async function rotaNumeros(req, env, estado, ip) {
+  return (await barrarSemSenha(req, env, ip)) ?? responder(paginaNumeros(await estado.numeros()));
+}
+
+async function rotaAtualizar(req, env, ctx, estado, ip) {
+  const recusa = await barrarSemSenha(req, env, ip);
+  if (recusa) return recusa;
+  const voltar = '<p><a href="/">Voltar aos postos</a></p>';
+  if (!noBrasil(req)) return responder(`A Prefeitura só responde a conexões do Brasil. ${voltar}`, 403);
+
+  await estado.reservarConsulta(true);
+  const dados = await consultarPrefeitura(req, env, ctx, estado);
+  if (!dados) return responder(`A consulta à Prefeitura falhou. O site mantém os últimos dados. ${voltar}`, 502);
+  await guardarCopia(dados); // a página principal precisa abrir já com os dados novos
+  return responder(null, 303, { Location: "/" });
 }
 
 async function rotaPostos(req, env, ctx, estado) {
@@ -137,6 +155,7 @@ export default {
     if (pathname === "/c" && req.method === "POST") return rotaClique(req, env, ctx, estado, ip);
     if (req.method !== "GET" && req.method !== "HEAD") return responder("Método não permitido", 405);
     if (pathname === "/numeros") return rotaNumeros(req, env, estado, ip);
+    if (pathname === "/update" && req.method === "GET") return rotaAtualizar(req, env, ctx, estado, ip);
     if (pathname === "/") return rotaPostos(req, env, ctx, estado);
     return responder("Página não encontrada", 404);
   },

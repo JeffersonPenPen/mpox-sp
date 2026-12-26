@@ -37,8 +37,8 @@ export class Estado extends DurableObject {
     };
   }
 
-  reservarConsulta() {
-    if (Date.now() < (this.kv.get("proxima") ?? 0)) return false;
+  reservarConsulta(forcar = false) {
+    if (!forcar && Date.now() < (this.kv.get("proxima") ?? 0)) return false;
     // Prazo curto: se quem reservou não responder, outra visita assume.
     this.kv.put("proxima", Date.now() + 2 * MINUTO);
     this.contar("consulta");

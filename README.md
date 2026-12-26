@@ -14,7 +14,8 @@ Projeto independente, sem vínculo com a Prefeitura.
 
 Um Cloudflare Worker monta a página, e um Durable Object guarda a última consulta.
 
-- A API da Prefeitura recebe no máximo uma consulta por hora, disparada pela primeira visita depois desse prazo. Com todas as unidades fechadas (noite, fim de semana e feriado), a próxima fica para as 7h do dia seguinte. Os demais visitantes veem a cópia guardada.
+- A API da Prefeitura recebe no máximo uma consulta por hora, disparada pela primeira visita depois desse prazo. Com todas as unidades fechadas (noite, fim de semana e feriado), o intervalo sobe para 3 horas, sem passar das 7h, quando os postos abrem. Os demais visitantes veem a cópia guardada.
+- `/update` pede usuário e senha (os mesmos de `/numeros`), consulta a Prefeitura na hora, sem esperar o intervalo, e volta à página principal.
 - Quem dispara a consulta espera no máximo 1,5 segundo; se a Prefeitura demorar mais, vê os últimos dados, e a atualização termina em segundo plano.
 - Se a consulta falha, o site mantém os últimos dados e espera 1, 2 e depois 4 horas para tentar de novo. Uma hora de atraso em relação à consulta prevista gera um aviso na página.
 - Cada consulta fica registrada por unidade (disponibilidade, fila e horário informado). `/numeros` mostra em que dias cada uma teve vacina.
@@ -36,7 +37,7 @@ npm test
 npm run dev
 ```
 
-Para abrir `/numeros` localmente, crie `.dev.vars` com `SENHA_NUMEROS=...`. O usuário é `jeff`.
+Para abrir `/numeros` e `/update` localmente, crie `.dev.vars` com `SENHA_NUMEROS=...`. O usuário é `jeff`.
 
 Publicação:
 

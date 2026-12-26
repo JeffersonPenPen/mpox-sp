@@ -6,7 +6,7 @@ const ABERTURA = 7;
 
 export const estaFechada = ({ fila }) => fila.startsWith("FORA DO HOR");
 
-/** De hora em hora com postos abertos; com todos fechados, só às 7h do dia seguinte (horário de Brasília). */
+/** De hora em hora com postos abertos; com todos fechados, a cada 3 horas, sem passar das 7h (horário de Brasília). */
 export function proximaConsulta(agora, unidades) {
   const local = new Date(agora - 3 * HORA);
   const hora = local.getUTCHours();
@@ -15,7 +15,7 @@ export function proximaConsulta(agora, unidades) {
   const abrindo = diaUtil && hora >= ABERTURA && hora < 10;
   if (abrindo || !unidades.every(estaFechada)) return agora + HORA;
   local.setUTCHours(ABERTURA + (hora >= ABERTURA ? 24 : 0), 0, 0, 0);
-  return local.getTime() + 3 * HORA;
+  return Math.min(agora + 3 * HORA, local.getTime() + 3 * HORA);
 }
 
 const posicao = (zona) => (ZONAS.indexOf(zona) + 1) || ZONAS.length + 1;
