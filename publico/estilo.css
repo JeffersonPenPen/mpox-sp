@@ -490,6 +490,43 @@ dd {
   padding-bottom: 3rem;
 }
 
+.numeros {
+  max-width: none;
+}
+
+.numeros td {
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+
+.rolar {
+  overflow-x: auto;
+}
+
+.barras {
+  display: block;
+  fill: var(--texto);
+  font-size: .75rem;
+  text-anchor: middle;
+}
+
+.barras path {
+  fill: #1f5eff;
+}
+
+.barras rect {
+  fill: transparent;
+}
+
+.barras g:hover path {
+  fill: var(--link);
+  opacity: .75;
+}
+
+.barras line {
+  stroke: var(--borda);
+}
+
 .texto h2 {
   font-size: 1.2rem;
   margin: 1.6rem 0 .4rem;

@@ -18,12 +18,12 @@ Um Cloudflare Worker monta a página, e um Durable Object guarda a última consu
 - `/update` pede usuário e senha (os mesmos de `/numeros`), consulta a Prefeitura na hora, sem esperar o intervalo, e volta à página principal.
 - Quem dispara a consulta espera no máximo 1,5 segundo; se a Prefeitura demorar mais, vê os últimos dados, e a atualização termina em segundo plano.
 - Se a consulta falha, o site mantém os últimos dados e espera 1, 2 e depois 4 horas para tentar de novo. Uma hora de atraso em relação à consulta prevista gera um aviso na página.
-- Cada consulta fica registrada por unidade (disponibilidade, fila e horário informado). `/numeros` mostra em que dias cada uma teve vacina.
+- Cada consulta fica registrada por unidade (disponibilidade, fila e horário informado). `/numeros` mostra em que dias cada uma teve vacina, contando só os dias em que abriu: com a unidade fechada, a Prefeitura repete o último estoque.
 - Se uma unidade nova passa a listar a vacina, telefone, horário e posição são buscados automaticamente.
 
 ## Privacidade
 
-Sem cookies nem cadastro. A distância é calculada no navegador, e a localização não sai do aparelho. O site conta apenas totais por dia, visíveis em `/numeros` com senha: aberturas, cliques, domínio de origem, cidade ou país aproximados e tipo de aparelho, cada um somado em separado e sem endereço IP.
+Sem cookies nem cadastro. A distância é calculada no navegador, e a localização não sai do aparelho. O site conta apenas totais por dia, visíveis em `/numeros` com senha: aberturas, cliques (também por unidade), ordenação, hora do dia, domínio de origem, cidade ou país aproximados e tipo de aparelho, cada um somado em separado e sem endereço IP.
 
 Para medir uma divulgação, use um link marcado, como `https://mpox.ia.br/?de=whatsapp`.
 
@@ -52,6 +52,7 @@ npx wrangler secret put SENHA_NUMEROS
 |---|---|
 | `src/worker.js` | Rotas, cabeçalhos de segurança e cópia dos dados |
 | `src/estado.js` | Última consulta, intervalo entre consultas e contadores e histórico |
+| `src/historico.js` | Consultas do histórico de vacina por unidade e por zona |
 | `src/prefeitura.js` | Leitura da API da Prefeitura |
 | `src/cadastro.js`, `src/cadastro.json` | Telefone, horário e posição das unidades |
 | `src/visita.js` | Nome da origem, do lugar e do aparelho de cada visita |

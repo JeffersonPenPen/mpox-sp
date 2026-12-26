@@ -6,7 +6,7 @@ import { nomearAparelho, nomearLugar, nomearOrigem } from "./visita.js";
 
 export { Estado } from "./estado.js";
 
-const CLIQUES = new Set(["visita", "card", "telefone", "mapa", "link", "copiar", "email", "partilhar"]);
+const CLIQUES = new Set(["visita", "card", "telefone", "mapa", "link", "copiar", "email", "partilhar", "local", "ordem"]);
 const CHAVE_COPIA = "https://copia.interna/estado";
 const VALIDADE_COPIA = 60_000;
 const ESPERA_MAXIMA = 1500;
@@ -94,14 +94,14 @@ async function rotaClique(req, env, ctx, estado, ip) {
     Number(req.headers.get("Content-Length")) <= 100 &&
     (await env.LIMITE_CLIQUES.limit({ key: ip })).success;
   if (aceito) {
-    const [evento, origem = ""] = (await req.text()).split(" ");
+    const [evento, valor = ""] = (await req.text()).split(" ");
     const contagem = evento === "visita"
       ? estado.contarVisita({
-        origem: nomearOrigem(origem),
+        origem: nomearOrigem(valor),
         lugar: nomearLugar(req.cf),
         aparelho: nomearAparelho(req.headers.get("User-Agent")),
       })
-      : CLIQUES.has(evento) && estado.contar(evento);
+      : CLIQUES.has(evento) && estado.contarClique(evento, valor);
     if (contagem) ctx.waitUntil(contagem.catch(() => {}));
   }
   return new Response(null, { status: 204 });

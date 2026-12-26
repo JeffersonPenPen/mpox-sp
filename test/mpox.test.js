@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { descreverHorario } from "../src/cadastro.js";
+import { MUDANCAS, VACINA_POR_UNIDADE, VACINA_POR_ZONA } from "../src/historico.js";
 import { paginaPostos } from "../src/pagina.js";
 import { extrairUnidades, proximaConsulta } from "../src/prefeitura.js";
 import { nomearAparelho, nomearLugar, nomearOrigem } from "../src/visita.js";
@@ -67,6 +69,35 @@ test("com tudo fechado, a próxima consulta é em 3 horas ou às 7h; aberto, em 
     assert.equal(proxima(quando, fechada, fechada), new Date(`${esperado}:00-03:00`).toISOString(), quando);
   }
   assert.equal(proxima("2026-12-28T19:10", fechada, { fila: "SEM FILA" }), new Date("2026-12-28T20:10:00-03:00").toISOString());
+});
+
+test("vacina só conta em dia com a unidade aberta; 24/12 vale pelo último dia aberto", () => {
+  const banco = new DatabaseSync(":memory:");
+  banco.exec(`CREATE TABLE unidade (cnes, nome, zona, distrito);
+    CREATE TABLE historico (dia, quando, cnes, disponivel, fila, informado_em);
+    INSERT INTO unidade VALUES ('1', 'A', 'NORTE', 'D'), ('2', 'B', 'SUL', 'D')`);
+  const F = "FORA DO HORÁRIO DE FUNCIONAMENTO DA UNIDADE";
+  const linhas = [
+    ["2026-12-24", 1, "1", 1, F], ["2026-12-24", 1, "2", 0, F],
+    ["2026-12-25", 2, "1", 1, F], ["2026-12-25", 2, "2", 0, F],
+    ["2026-12-28", 3, "1", 1, F], ["2026-12-28", 4, "1", 1, "SEM FILA"], ["2026-12-28", 5, "1", 0, "SEM FILA"],
+    ["2026-12-28", 4, "2", 0, "SEM FILA"], ["2026-12-29", 6, "1", 0, "FILA PEQUENA"],
+  ];
+  const inserir = banco.prepare("INSERT INTO historico VALUES (?, ?, ?, ?, ?, '')");
+  const consultar = (sql) => banco.prepare(sql).all().map((l) => ({ ...l }));
+
+  for (const l of linhas.slice(0, 4)) inserir.run(...l);
+  assert.equal(consultar(VACINA_POR_UNIDADE)[0].dias, "2026-12-24"); // o feriado fechado não soma
+
+  for (const l of linhas.slice(4)) inserir.run(...l);
+  assert.deepEqual(consultar(VACINA_POR_UNIDADE), [
+    { cnes: "1", nome: "A", zona: "NORTE", diasAberta: 3, parte: 0.5, dias: "2026-12-24,2026-12-28" },
+  ]);
+  assert.deepEqual(consultar(MUDANCAS), [{ quando: 5, nome: "A", zona: "NORTE", disponivel: 0 }]);
+  assert.deepEqual(consultar(VACINA_POR_ZONA).map((l) => [l.dia, l.zona, l.com, l.abertas]).sort(), [
+    ["2026-12-24", "NORTE", 1, 1], ["2026-12-24", "SUL", 0, 1],
+    ["2026-12-28", "NORTE", 1, 1], ["2026-12-28", "SUL", 0, 1], ["2026-12-29", "NORTE", 0, 1],
+  ]);
 });
 
 test("origem, lugar e aparelho viram nomes legíveis", () => {

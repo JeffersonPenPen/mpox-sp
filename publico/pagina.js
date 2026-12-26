@@ -52,7 +52,7 @@ document.addEventListener("click", (e) => {
   const peloTeclado = e.detail === 0 && e.target.closest("button");
   const peloToque = semMouse.matches && !e.target.closest("a");
   if (card && !(card === fixo && (peloTeclado || peloToque))) {
-    if (card !== fixo) contar("card");
+    if (card !== fixo) contar(`card ${card.dataset.cnes}`);
     fixar(card);
   } else if (peloTeclado || !String(getSelection())) {
     // Com texto selecionado, o clique é só o fim da seleção.
@@ -72,8 +72,9 @@ document.addEventListener("click", (e) => {
   const link = e.target.closest("a");
   if (!link) return;
   if (!selecionando) {
-    if (link.protocol === "tel:") contar("telefone");
-    else if (link.closest(".detalhe")) contar("mapa");
+    const cnes = link.closest(".card")?.dataset.cnes;
+    if (link.protocol === "tel:") contar(`telefone ${cnes}`);
+    else if (link.closest(".detalhe")) contar(`mapa ${cnes}`);
     else if (link.closest(".notas")) contar("link");
   }
   if (link.target !== "_blank" || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -127,7 +128,10 @@ function organizar() {
     porZona.has(zona) ? secaoDaZona(zona, porZona.get(zona)) : []));
 }
 
-document.querySelector("fieldset").addEventListener("change", organizar);
+document.querySelector("fieldset").addEventListener("change", (e) => {
+  contar(`ordem ${e.target.value}`);
+  organizar();
+});
 
 // Distância
 
@@ -164,7 +168,10 @@ function localizar(evento) {
   }, { timeout: 15_000, maximumAge: 300_000 });
 }
 
-$("local").addEventListener("click", localizar);
+$("local").addEventListener("click", (e) => {
+  contar("local");
+  localizar(e);
+});
 
 // Seleção e envio
 

@@ -18,13 +18,15 @@ const DISPONIBILIDADE = { 0: "Indisponível", 1: "Disponível" };
 const ORDENS = [["distancia", "Distância"], ["zona", "Zona"], ["unidade", "Unidade"], ["fila", "Fila"]];
 const EVENTOS = {
   visita: "Aberturas da página",
-  card: "Unidades abertas",
+  card: "Cliques em unidades",
   telefone: "Cliques no telefone",
   mapa: "Cliques no mapa",
   link: "Cliques nos links importantes",
   copiar: "Copiar",
   email: "Enviar por e-mail",
   partilhar: "Compartilhar",
+  ordem: "Trocas de ordenação",
+  local: "Usar minha localização",
   consulta: "Consultas à Prefeitura",
 };
 const LINKS = [
@@ -115,7 +117,7 @@ function cartao(unidade, i, extras) {
   const vacinas = mpox.map((v) => `<dt>${escapar(v.nome)}</dt><dd>${DISPONIBILIDADE[v.disponibilidade] ?? "Não ofertada"}</dd>`).join("");
   const nomeZona = escapar(capitalizar(zona));
 
-  return `<li class="card ${temVacina ? "tem" : "sem"} z-${nomeZona.toLowerCase()}" data-zona="${nomeZona}" data-fila="${FILAS[fila] ?? 4}"${posicao}>
+  return `<li class="card ${temVacina ? "tem" : "sem"} z-${nomeZona.toLowerCase()}" data-cnes="${escapar(cnes)}" data-zona="${nomeZona}" data-fila="${FILAS[fila] ?? 4}"${posicao}>
 <button type="button" aria-expanded="false" aria-controls="d${i}">
 <strong>${escapar(nome)}</strong>
 <span class="linha"><span><i class="cor" aria-hidden="true"></i>${nomeZona}, ${escapar(distrito)}</span></span>
@@ -173,37 +175,105 @@ export const paginaIndisponivel = () => moldura({
   corpo: `<p><a class="recarregar" href="/">Tentar de novo</a></p>${NOTAS}`,
 });
 
-function tabelaVisitas(titulo, linhas) {
-  const corpo = linhas.map(({ valor, hoje, semana, total }) =>
-    `<tr><td>${escapar(valor)}</td><td>${hoje}</td><td>${semana}</td><td>${total}</td></tr>`);
-  return `<h2>${titulo}</h2>
-${corpo.length ? `<table><tr><th></th><th>Hoje</th><th>7 dias</th><th>Total</th></tr>${corpo.join("")}</table>` : "<p>Nenhuma visita registrada ainda.</p>"}`;
+const dataBr = (dia) => dia.split("-").reverse().join("/");
+const porcento = (parte) => `${Math.round(parte * 100)}%`;
+
+function tabela(titulos, linhas, vazio = "Nada registrado ainda.") {
+  if (!linhas.length) return `<p>${vazio}</p>`;
+  const celulas = (marca, valores) => `<tr>${valores.map((v) => `<${marca}>${v}</${marca}>`).join("")}</tr>`;
+  return `<div class="rolar"><table>${celulas("th", titulos)}${linhas.map((l) => celulas("td", l)).join("")}</table></div>`;
+}
+
+const tabelaVisitas = (titulo, linhas) => `<h2>${titulo}</h2>
+${tabela(["", "Hoje", "7 dias", "Total"], linhas.map(({ valor, hoje, semana, total }) => [escapar(valor), hoje, semana, total]))}`;
+
+/** Barras em SVG puro: a política de segurança do site não aceita estilo embutido. */
+function barras(descricao, pontos) {
+  const altura = 120;
+  const passo = Math.min(48, Math.floor(690 / pontos.length));
+  const largura = Math.min(24, passo - 4);
+  const maximo = Math.max(1, ...pontos.map((p) => p.n));
+  const pulo = Math.ceil(40 / passo); // rótulos do eixo sem encostar um no outro
+  const colunas = pontos.map(({ rotulo, nome, n }, i) => {
+    const meio = i * passo + passo / 2;
+    const h = n ? Math.max(3, Math.round(n / maximo * altura)) : 0;
+    const x = meio - largura / 2;
+    const r = Math.min(4, h);
+    const barra = h && `<path d="M${x} ${20 + altura}v${r - h}q0 ${-r} ${r} ${-r}h${largura - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>`;
+    const valor = n && (n === maximo || i === pontos.length - 1) ? `<text x="${meio}" y="${14 + altura - h}">${n}</text>` : "";
+    const eixo = (pontos.length - 1 - i) % pulo ? "" : `<text x="${meio}" y="${altura + 38}">${rotulo}</text>`;
+    return `<g><title>${nome}: ${n}</title><rect x="${i * passo}" width="${passo}" height="${altura + 20}"/>${barra || ""}${valor}${eixo}</g>`;
+  });
+  const total = pontos.length * passo;
+  return `<div class="rolar"><svg class="barras" role="img" aria-label="${descricao}" width="${total + 8}" height="${altura + 44}">
+${colunas.join("")}<line x2="${total}" y1="${altura + 20.5}" y2="${altura + 20.5}"/></svg></div>`;
+}
+
+function tabelaZonas(linhas) {
+  const dias = Map.groupBy(linhas, (l) => l.dia);
+  const zonas = ZONAS.filter((z) => linhas.some((l) => l.zona === z));
+  return tabela(["Dia", ...zonas.map(capitalizar), "Cidade"], [...dias].map(([dia, doDia]) => {
+    const de = (lista) => (lista.length
+      ? `${lista.reduce((s, l) => s + l.com, 0)} de ${lista.reduce((s, l) => s + l.abertas, 0)}` : "fechada");
+    return [dataBr(dia), ...zonas.map((z) => de(doDia.filter((l) => l.zona === z))), de(doDia)];
+  }));
 }
 
 export function paginaNumeros(numeros) {
-  const { hoje, semana, total, origens, lugares, aparelhos, falhas, ultimaFalha, diasConsultados, diasComVacina } = numeros;
-  const linhas = Object.entries(EVENTOS).map(([evento, rotulo]) =>
-    `<tr><td>${rotulo}</td>${[hoje, semana, total].map((soma) => `<td>${soma[evento] ?? 0}</td>`).join("")}</tr>`);
-  const detalhe = ultimaFalha ? ` Última falha: ${formatarData(ultimaFalha.quando)}, ${escapar(ultimaFalha.motivo)}.` : "";
-  const historico = diasComVacina.map(({ nome, zona, dias }) => {
-    const datas = dias.split(",").sort().map((dia) => dia.split("-").reverse().join("/"));
-    return `<tr><td>${escapar(nome)}</td><td>${escapar(capitalizar(zona))}</td><td>${datas.length}</td><td>${datas.join(", ")}</td></tr>`;
+  const { hoje, semana, total, porDia, horas, ordens, procuradas, origens, lugares, aparelhos } = numeros;
+  const { consultadoEm, proxima, falhas, ultimasFalhas, comVacinaAgora, vacinaPorUnidade, mudancas, vacinaPorZona } = numeros;
+
+  const dias = [...porDia].reverse()
+    .map(({ dia, visita = 0 }) => ({ rotulo: dataBr(dia).slice(0, 5), nome: dataBr(dia), n: visita }));
+  const porHora = Array.from({ length: 24 }, (_, h) => ({
+    rotulo: `${h}h`, nome: `${h}h`, n: horas.find((l) => Number(l.valor) === h)?.total ?? 0,
+  }));
+  const uso = Object.entries(EVENTOS).map(([evento, rotulo]) => [
+    rotulo, ...[hoje, semana, total].map((soma) => soma[evento] ?? 0),
+    evento === "visita" || evento === "consulta" || !total.visita ? ""
+      : Math.round((total[evento] ?? 0) / total.visita * 100),
+  ]);
+  const unidades = vacinaPorUnidade.map(({ cnes, nome, zona, dias, diasAberta, parte }) => {
+    const datas = dias.split(",").sort().reverse().map(dataBr);
+    const resto = datas.length > 10 ? ` e mais ${datas.length - 10}` : "";
+    return [escapar(nome), escapar(capitalizar(zona)), comVacinaAgora.includes(cnes) ? "Sim" : "Não",
+      `${datas.length} de ${diasAberta}`, porcento(parte), datas.slice(0, 10).join(", ") + resto];
   });
+
   return moldura({
     titulo: "Números",
     cabeca: '<meta name="robots" content="noindex">',
-    corpo: `<div class="texto">
+    corpo: `<div class="texto numeros">
 <p><a href="/">Voltar aos postos</a></p>
-<table><tr><th></th><th>Hoje</th><th>7 dias</th><th>Total</th></tr>${linhas.join("")}</table>
+<h2>Aberturas por dia</h2>
+${dias.length ? barras("Aberturas da página por dia, também na tabela Dia a dia", dias) : "<p>Nada registrado ainda.</p>"}
+<h2>Onde já teve vacina</h2>
+<p>Só contam os dias em que a unidade abriu. 24/12/2026, início do histórico, conta como o último dia em que abriram.</p>
+${tabela(["Unidade", "Zona", "Tem agora", "Dias com vacina", "Consultas com vacina", "Datas"], unidades)}
+<h2>Entradas e saídas da vacina</h2>
+${tabela(["Quando", "Unidade", "Zona", "O que mudou"], mudancas.map(({ quando, nome, zona, disponivel }) =>
+    [formatarData(quando), escapar(nome), escapar(capitalizar(zona)), disponivel ? "Apareceu" : "Acabou"]),
+  "Nenhuma mudança desde 24/12/2026.")}
+<h2>Unidades com vacina por zona</h2>
+<p>Unidades com vacina, entre as que abriram no dia.</p>
+${tabelaZonas(vacinaPorZona)}
+<h2>Uso da página</h2>
+${tabela(["", "Hoje", "7 dias", "Total", "A cada 100 aberturas"], uso)}
+<h2>Unidades mais procuradas</h2>
+${tabela(["Unidade", "Cliques", "Telefone", "Mapa"], procuradas.map((u) => [escapar(u.nome), u.card, u.telefone, u.mapa]))}
+${tabelaVisitas("Ordenação escolhida", ordens.map((l) => ({ ...l, valor: Object.fromEntries(ORDENS)[l.valor] })))}
+<h2>Horário das aberturas</h2>
+${horas.length ? barras("Aberturas da página por hora do dia, em Brasília", porHora) : "<p>Nada registrado ainda.</p>"}
 ${tabelaVisitas("De onde vieram", origens)}
 ${tabelaVisitas("Lugar aproximado", lugares)}
 ${tabelaVisitas("Aparelho", aparelhos)}
-<p>Origem, lugar e aparelho são contados desde 25/12/2026.</p>
+<p>Origem, lugar e aparelho são contados desde 25/12/2026; horário, unidades mais procuradas, ordenação, localização e lista de falhas, desde 26/12/2026.</p>
 <h2>Consulta à Prefeitura</h2>
-<p>Falhas seguidas na consulta: ${falhas}.${detalhe}</p>
-<h2>Onde já teve vacina</h2>
-<p>Dias com pelo menos uma consulta: ${diasConsultados}.</p>
-<table><tr><th>Unidade</th><th>Zona</th><th>Dias</th><th>Datas</th></tr>${historico.join("")}</table>
+<p>Última: ${consultadoEm ? formatarData(consultadoEm) : "nenhuma"}. Próxima: a partir de ${formatarData(proxima)}. Falhas seguidas: ${falhas}.</p>
+${tabela(["Falha em", "Motivo"], ultimasFalhas.map((f) => [formatarData(f.quando), escapar(f.motivo)]), "Nenhuma falha registrada.")}
+<h2>Dia a dia</h2>
+${tabela(["Dia", "Aberturas da página", "Cliques em unidades", "Telefone", "Mapa", "Consultas"], porDia.map((d) =>
+    [dataBr(d.dia), ...["visita", "card", "telefone", "mapa", "consulta"].map((evento) => d[evento] ?? 0)]))}
 </div>`,
   });
 }
