@@ -62,7 +62,7 @@ test("com tudo fechado, a próxima consulta é em 3 horas ou às 7h; aberto, em 
     ["2026-12-28T20:10", "2026-12-28T23:10"], // noite
     ["2026-12-28T23:10", "2026-12-29T02:10"], // vira o dia
     ["2026-12-29T05:10", "2026-12-29T07:00"], // não passa da abertura
-    ["2026-12-29T07:00", "2026-12-29T08:00"], // abertura ainda não marcada
+    ["2026-12-29T07:00", "2026-12-29T07:15"], // abertura ainda não marcada
     ["2026-12-25T10:00", "2026-12-25T13:00"], // feriado
     ["2026-12-26T07:00", "2026-12-26T10:00"], // sábado
     ["2026-12-27T07:00", "2026-12-27T10:00"], // domingo
@@ -70,7 +70,7 @@ test("com tudo fechado, a próxima consulta é em 3 horas ou às 7h; aberto, em 
   for (const [quando, esperado] of casos) {
     assert.equal(proxima(quando, fechada, fechada), new Date(`${esperado}:00-03:00`).toISOString(), quando);
   }
-  assert.equal(proxima("2026-12-28T19:10", fechada, { fila: "SEM FILA" }), new Date("2026-12-28T20:10:00-03:00").toISOString());
+  assert.equal(proxima("2026-12-28T19:10", fechada, { fila: "SEM FILA" }), new Date("2026-12-28T19:25:00-03:00").toISOString());
 });
 
 test("vacina só conta em dia com a unidade aberta; 24/12 vale pelo último dia aberto", () => {

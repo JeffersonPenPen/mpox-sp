@@ -2,18 +2,19 @@ export const API = "https://deolhonafila-api.smsprefeiturasp.com.br/api/dados";
 export const ZONAS = ["CENTRO", "NORTE", "SUL", "LESTE", "OESTE"];
 
 const HORA = 3_600_000;
+export const INTERVALO = HORA / 4;
 const ABERTURA = 7;
 
 export const estaFechada = ({ fila }) => fila.startsWith("FORA DO HOR");
 
-/** De hora em hora com postos abertos; com todos fechados, a cada 3 horas, sem passar das 7h (horário de Brasília). */
+/** A cada 15 minutos com postos abertos; com todos fechados, a cada 3 horas, sem passar das 7h (horário de Brasília). */
 export function proximaConsulta(agora, unidades) {
   const local = new Date(agora - 3 * HORA);
   const hora = local.getUTCHours();
   const diaUtil = local.getUTCDay() % 6 !== 0;
   // De manhã a origem pode demorar a marcar a abertura; tudo fechado às 10h é feriado.
   const abrindo = diaUtil && hora >= ABERTURA && hora < 10;
-  if (abrindo || !unidades.every(estaFechada)) return agora + HORA;
+  if (abrindo || !unidades.every(estaFechada)) return agora + INTERVALO;
   local.setUTCHours(ABERTURA + (hora >= ABERTURA ? 24 : 0), 0, 0, 0);
   return Math.min(agora + 3 * HORA, local.getTime() + 3 * HORA);
 }

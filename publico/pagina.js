@@ -252,7 +252,7 @@ $("partilhar").addEventListener("click", () => {
 function avisarIdade() {
   const horas = Math.floor((Date.now() - $("velho").dataset.quando) / 3_600_000);
   $("velho").hidden = Date.now() < $("velho").dataset.limite; // uma hora depois da próxima consulta prevista
-  $("velho").textContent = `Atenção: estes dados têm ${horas} horas e podem ter mudado.`;
+  $("velho").textContent = `Atenção: estes dados têm ${horas} ${horas === 1 ? "hora" : "horas"} e podem ter mudado.`;
 }
 
 setInterval(avisarIdade, 60_000);

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { MUDANCAS, VACINA_POR_DIA } from "./historico.js";
-import { proximaConsulta } from "./prefeitura.js";
+import { INTERVALO, proximaConsulta } from "./prefeitura.js";
 
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
@@ -71,7 +71,7 @@ export class Estado extends DurableObject {
   registrarFalha(motivo) {
     const falhas = (this.kv.get("falhas") ?? 0) + 1;
     this.kv.put("falhas", falhas);
-    this.kv.put("proxima", Date.now() + Math.min(2 ** (falhas - 1), 4) * HORA);
+    this.kv.put("proxima", Date.now() + Math.min(INTERVALO * 4 ** (falhas - 1), 4 * HORA));
     this.sql.exec("INSERT INTO falha VALUES (?, ?)", Date.now(), motivo);
   }
 
