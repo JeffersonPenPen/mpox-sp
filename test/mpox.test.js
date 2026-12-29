@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { descreverHorario } from "../src/cadastro.js";
-import { MUDANCAS, VACINA_POR_UNIDADE, VACINA_POR_ZONA } from "../src/historico.js";
+import { escala } from "../src/graficos.js";
+import { MUDANCAS, VACINA_POR_DIA } from "../src/historico.js";
+import { agrupar, completarDias, csvNumeros, paginaAcessos, paginaVacina } from "../src/numeros.js";
 import { paginaPostos } from "../src/pagina.js";
 import { extrairUnidades, proximaConsulta } from "../src/prefeitura.js";
 import { nomearAparelho, nomearLugar, nomearOrigem } from "../src/visita.js";
@@ -86,18 +88,58 @@ test("vacina só conta em dia com a unidade aberta; 24/12 vale pelo último dia 
   const inserir = banco.prepare("INSERT INTO historico VALUES (?, ?, ?, ?, ?, '')");
   const consultar = (sql) => banco.prepare(sql).all().map((l) => ({ ...l }));
 
-  for (const l of linhas.slice(0, 4)) inserir.run(...l);
-  assert.equal(consultar(VACINA_POR_UNIDADE)[0].dias, "2026-12-24"); // o feriado fechado não soma
-
-  for (const l of linhas.slice(4)) inserir.run(...l);
-  assert.deepEqual(consultar(VACINA_POR_UNIDADE), [
-    { cnes: "1", nome: "A", zona: "NORTE", diasAberta: 3, parte: 0.5, dias: "2026-12-24,2026-12-28" },
+  for (const l of linhas) inserir.run(...l);
+  // O feriado fechado (25/12) não aparece, nem a consulta de 28/12 feita antes de abrir.
+  assert.deepEqual(consultar(VACINA_POR_DIA).map((l) => [l.dia, l.nome, l.com, l.consultas]), [
+    ["2026-12-24", "A", 1, 1], ["2026-12-24", "B", 0, 1],
+    ["2026-12-28", "A", 1, 2], ["2026-12-28", "B", 0, 1], ["2026-12-29", "A", 0, 1],
   ]);
   assert.deepEqual(consultar(MUDANCAS), [{ quando: 5, nome: "A", zona: "NORTE", disponivel: 0 }]);
-  assert.deepEqual(consultar(VACINA_POR_ZONA).map((l) => [l.dia, l.zona, l.com, l.abertas]).sort(), [
-    ["2026-12-24", "NORTE", 1, 1], ["2026-12-24", "SUL", 0, 1],
-    ["2026-12-28", "NORTE", 1, 1], ["2026-12-28", "SUL", 0, 1], ["2026-12-29", "NORTE", 0, 1],
+});
+
+test("dias sem registro entram com zero e o acumulado soma tudo", () => {
+  const dias = completarDias([{ dia: "2026-12-30", visita: 5 }, { dia: "2027-01-02", visita: 2 }], "2027-01-03");
+  assert.deepEqual(dias.map((d) => [d.dia, d.visita, d.acumulado]), [
+    ["2026-12-30", 5, 5], ["2026-12-31", 0, 5], ["2027-01-01", 0, 5], ["2027-01-02", 2, 7], ["2027-01-03", 0, 7],
   ]);
+  assert.equal(completarDias([], "2027-01-03").length, 1);
+});
+
+test("período longo vira semana sem perder acesso", () => {
+  const dias = completarDias([{ dia: "2026-12-24", visita: 3 }, { dia: "2027-03-31", visita: 4 }], "2027-03-31");
+  const semanas = agrupar(dias);
+  assert.equal(semanas[0].nome, "Semana de 21/12/2026");
+  assert.equal(semanas.reduce((s, p) => s + p.n, 0), 7);
+  assert.equal(semanas.at(-1).acumulado, 7);
+  assert.equal(agrupar(dias.slice(0, 62)).length, 62);
+});
+
+test("o eixo cobre o maior valor com números redondos", () => {
+  assert.deepEqual(escala(1), [0, 1]);
+  assert.deepEqual(escala(51), [0, 20, 40, 60]);
+  assert.deepEqual(escala(233), [0, 100, 200, 300]);
+  for (const n of [3, 7, 99, 1234, 98765]) assert.ok(escala(n).at(-1) >= n && escala(n).length <= 5, String(n));
+});
+
+test("números: total de sempre não muda com o período, e texto de fora é escapado", () => {
+  const dados = {
+    hoje: "2026-12-28", falhas: 0, proxima: 0,
+    porDia: [{ dia: "2026-12-24", visita: 1000 }, { dia: "2026-12-28", visita: 234 }],
+    detalhes: [{ tipo: "origem", nome: "<b>x</b>", n: 2 }],
+  };
+  for (const [periodo, desde] of [["hoje", "2026-12-28"], ["tudo", ""]]) {
+    const html = paginaAcessos({ ...dados, periodo, desde });
+    assert.match(html, /Total de acessos<\/span><strong>1\.234</);
+    assert.ok(html.includes("&lt;b&gt;x") && !html.includes("<b>x"));
+    assert.ok(!/ style="|NaN|undefined/.test(html));
+  }
+  const vazia = paginaVacina({ unidades: [], porDia: [], mudancas: [], ultimasFalhas: [], falhas: 2, proxima: 0 });
+  assert.match(vazia, /falhou 2 vezes seguidas/);
+});
+
+test("CSV protege aspas e separador", () => {
+  assert.equal(csvNumeros([{ dia: "2026-12-28", tipo: "lugar", valor: 'A;"B"', n: 1 }]),
+    '\uFEFF"dia";"tipo";"valor";"total"\r\n"2026-12-28";"lugar";"A;""B""";"1"\r\n');
 });
 
 test("origem, lugar e aparelho viram nomes legíveis", () => {

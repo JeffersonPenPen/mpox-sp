@@ -18,7 +18,8 @@ Um Cloudflare Worker monta a página, e um Durable Object guarda a última consu
 - `/update` pede usuário e senha (os mesmos de `/numeros`), consulta a Prefeitura na hora, sem esperar o intervalo, e volta à página principal.
 - Quem dispara a consulta espera no máximo 1,5 segundo; se a Prefeitura demorar mais, vê os últimos dados, e a atualização termina em segundo plano.
 - Se a consulta falha, o site mantém os últimos dados e espera 1, 2 e depois 4 horas para tentar de novo. Uma hora de atraso em relação à consulta prevista gera um aviso na página.
-- Cada consulta fica registrada por unidade (disponibilidade, fila e horário informado). `/numeros` mostra em que dias cada uma teve vacina, contando só os dias em que abriu: com a unidade fechada, a Prefeitura repete o último estoque.
+- Cada consulta fica registrada por unidade (disponibilidade, fila e horário informado). A aba Vacina de `/numeros` mostra em que dias cada uma teve vacina, contando só os dias em que abriu: com a unidade fechada, a Prefeitura repete o último estoque.
+- `/numeros` é independente da página principal: tem HTML e estilo próprios. A aba Acessos traz o total desde o início, os gráficos por dia e por hora e o que vale para o período escolhido (`?periodo=hoje`, `7`, `30` ou `tudo`). `?baixar=csv` baixa todos os contadores.
 - Se uma unidade nova passa a listar a vacina, telefone, horário e posição são buscados automaticamente.
 
 ## Privacidade
@@ -52,11 +53,12 @@ npx wrangler secret put SENHA_NUMEROS
 |---|---|
 | `src/worker.js` | Rotas, cabeçalhos de segurança e cópia dos dados |
 | `src/estado.js` | Última consulta, intervalo entre consultas e contadores e histórico |
-| `src/historico.js` | Consultas do histórico de vacina por unidade e por zona |
+| `src/historico.js` | Consultas do histórico de vacina por unidade e por dia |
 | `src/prefeitura.js` | Leitura da API da Prefeitura |
 | `src/cadastro.js`, `src/cadastro.json` | Telefone, horário e posição das unidades |
 | `src/visita.js` | Nome da origem, do lugar e do aparelho de cada visita |
-| `src/pagina.js` | HTML |
+| `src/pagina.js` | HTML da página principal |
+| `src/numeros.js`, `src/graficos.js` | HTML e gráficos de `/numeros` |
 | `publico/` | Estilo, script do navegador, páginas legais, fonte e ícones |
 
 A fonte Gabarito é distribuída sob a [SIL Open Font License](publico/gabarito-OFL.txt).

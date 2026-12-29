@@ -1,0 +1,419 @@
+@font-face {
+  font-family: Gabarito;
+  src: url(/gabarito.woff2) format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --fundo: #fff;
+  --texto: #14213d;
+  --borda: #c5ccd8;
+  --serie: #1f5eff;
+  --suave: #5b6579;
+  --painel: #f6f7f9;
+  --grade: #e1e5ec;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #161b24;
+    --texto: #e8ecf4;
+    --borda: #465064;
+    --serie: #5b8cff;
+    --suave: #a3abba;
+    --painel: #1d232e;
+    --grade: #2f3746;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 76rem;
+  margin: auto;
+  padding: 1.2rem 1.2rem 3rem;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 1rem/1.45 Gabarito,system-ui,sans-serif;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .3rem 1rem;
+  margin-bottom: 1rem;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 .6rem;
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--serie);
+  outline-offset: 3px;
+}
+
+.nota, small {
+  color: var(--suave);
+  font-size: .85rem;
+}
+
+.nota {
+  margin: 0 0 .8rem;
+}
+
+.abas, .filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+
+.abas a, .filtros a {
+  text-decoration: none;
+  padding: .5rem 1rem;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+}
+
+.abas a:hover, .filtros a:hover {
+  border-color: var(--serie);
+}
+
+[aria-current] {
+  background: #1f5eff;
+  border-color: #1f5eff;
+  color: #fff;
+}
+
+.filtros {
+  margin: 2rem 0 1rem;
+}
+
+.filtros span {
+  margin-right: .3rem;
+  font-weight: 700;
+}
+
+.alerta {
+  background: #ffc400;
+  color: #0b1220;
+  padding: .8rem 1rem;
+  border-radius: 6px;
+}
+
+.destaque {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 1.2rem 0;
+}
+
+.total, .numero, .bloco {
+  background: var(--painel);
+  border-radius: 10px;
+  padding: 1rem 1.2rem;
+}
+
+.total, .numero {
+  display: flex;
+  flex-direction: column;
+}
+
+.total {
+  flex: 1 1 14rem;
+  justify-content: center;
+}
+
+.total strong {
+  font-size: 4rem;
+  line-height: 1.05;
+}
+
+.numeros-lado {
+  flex: 3 1 24rem;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit,minmax(8.5rem,1fr));
+}
+
+.numero strong {
+  font-size: 1.9rem;
+  line-height: 1.2;
+}
+
+.bloco {
+  margin: 0 0 1rem;
+  min-width: 0;
+}
+
+.dupla {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,26rem),1fr));
+  margin-bottom: 1rem;
+}
+
+.dupla .bloco {
+  margin: 0;
+}
+
+.rolar {
+  position: relative; /* prende aqui os textos ocultos da tabela, que senão alargam a página */
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th, td {
+  text-align: left;
+  padding: .35rem 1.2rem .35rem 0;
+}
+
+tbody tr {
+  border-top: 1px solid var(--grade);
+}
+
+thead th {
+  color: var(--suave);
+  font-size: .85rem;
+  font-weight: 400;
+}
+
+details {
+  margin-top: .6rem;
+}
+
+summary {
+  cursor: pointer;
+  padding: .3rem 0;
+  color: var(--suave);
+}
+
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Listas em barras */
+table.ranking {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.ranking th:first-child {
+  width: 42%;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.ranking tr > :nth-child(n+3) {
+  width: 4.2rem;
+  padding-right: 0;
+  text-align: right;
+}
+
+.ranking td:last-child {
+  color: var(--suave);
+}
+
+.barra-h {
+  display: block;
+  fill: var(--serie);
+}
+
+/* Gráficos */
+.grafico {
+  container-type: inline-size;
+  padding-left: 3rem; /* números do eixo */
+}
+
+.grafico svg {
+  display: block;
+}
+
+.grafico > svg {
+  overflow: visible;
+}
+
+.grafico text {
+  fill: var(--suave);
+  font-size: .75rem;
+}
+
+.grafico line {
+  stroke: var(--grade);
+}
+
+.grafico .marca {
+  text-anchor: end;
+}
+
+.grafico .eixo, .grafico .valor {
+  text-anchor: middle;
+}
+
+.grafico .valor {
+  fill: var(--texto);
+  font-weight: 700;
+}
+
+.coluna {
+  fill: var(--serie);
+  transform-box: fill-box;
+  transform: translateX(-50%);
+}
+
+.poucas .coluna {
+  width: min(24px,5cqw);
+}
+
+.medias .coluna {
+  width: min(24px,2.2cqw);
+}
+
+.muitas .coluna {
+  width: min(24px,1.1cqw);
+}
+
+.traco {
+  fill: none;
+  stroke: var(--serie);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.area {
+  fill: var(--serie);
+  opacity: .1;
+}
+
+.ponta {
+  fill: var(--serie);
+  stroke: var(--painel);
+  stroke-width: 2px;
+}
+
+.faixa rect {
+  fill: transparent;
+}
+
+.faixa:hover rect, .faixa:focus rect {
+  fill: var(--serie);
+  opacity: .12;
+}
+
+.faixa:focus {
+  outline: none;
+}
+
+.faixa:focus-visible rect {
+  stroke: var(--serie);
+  stroke-width: 2px;
+  opacity: .4;
+}
+
+.grafico .lido {
+  visibility: hidden;
+  text-anchor: end;
+  fill: var(--texto);
+  font-size: .95rem;
+  font-weight: 700;
+}
+
+.faixa:hover .lido, .faixa:focus .lido {
+  visibility: visible;
+}
+
+/* Um valor lido por vez: o do mouse vence o do toque anterior */
+.grafico svg:has(.faixa:hover) .faixa:focus:not(:hover) .lido {
+  visibility: hidden;
+}
+
+/* Vacina por unidade e por dia */
+.quadrado {
+  display: inline-block;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.quadrado.com {
+  background: var(--serie);
+}
+
+.quadrado.sem {
+  border: 2px solid var(--suave);
+}
+
+.quadrado.fechada {
+  height: 2px;
+  background: var(--borda);
+}
+
+.legenda-grade {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem 1.2rem;
+  margin: 0 0 .6rem;
+}
+
+.legenda-grade i {
+  margin-right: .4rem;
+}
+
+.grade-vacina th[scope=row] {
+  font-weight: 400;
+  min-width: 11rem;
+}
+
+table small {
+  display: block;
+}
+
+.grade-vacina td:nth-child(n+3) {
+  padding-right: .8rem;
+}
+
+/* No celular, a barra desce para baixo do nome e usa a largura toda */
+@media (max-width: 549px) {
+  .ranking tr {
+    display: grid;
+    grid-template-columns: 1fr 3.5rem 3.8rem;
+    align-items: end;
+  }
+  .ranking tr > :nth-child(1), .ranking tr > :nth-child(n+3) {
+    grid-row: 1;
+    width: auto;
+    padding-bottom: 0;
+  }
+  .ranking tr > :nth-child(2) {
+    grid-area: 2 / 1 / 3 / 4;
+    padding: .25rem 0 .5rem;
+  }
+}

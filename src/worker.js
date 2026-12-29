@@ -1,5 +1,6 @@
 import { buscarCadastro, ehNova } from "./cadastro.js";
-import { paginaIndisponivel, paginaNumeros, paginaPostos } from "./pagina.js";
+import { csvNumeros, paginaAcessos, paginaVacina, PERIODO_PADRAO, PERIODOS } from "./numeros.js";
+import { paginaIndisponivel, paginaPostos } from "./pagina.js";
 import { API, extrairUnidades } from "./prefeitura.js";
 import { buscarJson } from "./rede.js";
 import { nomearAparelho, nomearLugar, nomearOrigem } from "./visita.js";
@@ -117,8 +118,19 @@ async function barrarSemSenha(req, env, ip) {
   }
 }
 
-async function rotaNumeros(req, env, estado, ip) {
-  return (await barrarSemSenha(req, env, ip)) ?? responder(paginaNumeros(await estado.numeros()));
+async function rotaNumeros(req, env, estado, ip, parametros) {
+  const recusa = await barrarSemSenha(req, env, ip);
+  if (recusa) return recusa;
+  if (parametros.get("baixar") === "csv") {
+    return responder(csvNumeros(await estado.exportar()), 200, {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="mpox-numeros-${new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10)}.csv"`,
+    });
+  }
+  if (parametros.get("ver") === "vacina") return responder(paginaVacina(await estado.vacina()));
+  const pedido = parametros.get("periodo");
+  const periodo = Object.hasOwn(PERIODOS, pedido ?? "") ? pedido : PERIODO_PADRAO;
+  return responder(paginaAcessos({ ...(await estado.acessos(PERIODOS[periodo].dias)), periodo }));
 }
 
 async function rotaAtualizar(req, env, ctx, estado, ip) {
@@ -146,7 +158,7 @@ async function rotaPostos(req, env, ctx, estado) {
 
 export default {
   async fetch(req, env, ctx) {
-    const { hostname, pathname, search } = new URL(req.url);
+    const { hostname, pathname, search, searchParams } = new URL(req.url);
     if (hostname.startsWith("www.")) return Response.redirect(`https://${hostname.slice(4)}${pathname}${search}`, 301);
 
     const ip = req.headers.get("CF-Connecting-IP") ?? "";
@@ -154,7 +166,7 @@ export default {
 
     if (pathname === "/c" && req.method === "POST") return rotaClique(req, env, ctx, estado, ip);
     if (req.method !== "GET" && req.method !== "HEAD") return responder("Método não permitido", 405);
-    if (pathname === "/numeros") return rotaNumeros(req, env, estado, ip);
+    if (pathname === "/numeros") return rotaNumeros(req, env, estado, ip, searchParams);
     if (pathname === "/update" && req.method === "GET") return rotaAtualizar(req, env, ctx, estado, ip);
     if (pathname === "/") return rotaPostos(req, env, ctx, estado);
     return responder("Página não encontrada", 404);

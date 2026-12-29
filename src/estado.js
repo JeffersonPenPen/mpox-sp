@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { MUDANCAS, VACINA_POR_UNIDADE, VACINA_POR_ZONA } from "./historico.js";
+import { MUDANCAS, VACINA_POR_DIA } from "./historico.js";
 import { proximaConsulta } from "./prefeitura.js";
 
 const MINUTO = 60_000;
@@ -107,41 +107,44 @@ export class Estado extends DurableObject {
     for (const [tipo, valor] of Object.entries(valores)) this.somarDetalhe(tipo, valor);
   }
 
-  visitasPor(tipo) {
-    return this.sql.exec(`SELECT valor, SUM(IIF(dia >= ?, n, 0)) AS hoje, SUM(IIF(dia >= ?, n, 0)) AS semana,
-      SUM(n) AS total FROM visita WHERE tipo = ? GROUP BY valor ORDER BY total DESC, valor LIMIT 50`,
-    diaBrasilia(), diaBrasilia(Date.now() - 6 * DIA), tipo).toArray();
-  }
-
-  numeros() {
-    const somar = (desde) => Object.fromEntries(
-      this.sql.exec("SELECT evento, SUM(n) AS n FROM total WHERE dia >= ? GROUP BY evento", desde)
-        .toArray()
-        .map((linha) => [linha.evento, linha.n]));
+  situacaoConsulta() {
     return {
-      hoje: somar(diaBrasilia()),
-      semana: somar(diaBrasilia(Date.now() - 6 * DIA)),
-      total: somar(""),
-      origens: this.visitasPor("origem"),
-      lugares: this.visitasPor("lugar"),
-      aparelhos: this.visitasPor("aparelho"),
-      horas: this.visitasPor("hora"),
-      ordens: this.visitasPor("ordem"),
-      procuradas: this.sql.exec(`SELECT nome, SUM(IIF(tipo = 'card', n, 0)) AS card,
-        SUM(IIF(tipo = 'telefone', n, 0)) AS telefone, SUM(IIF(tipo = 'mapa', n, 0)) AS mapa
-        FROM visita JOIN unidade ON cnes = valor WHERE tipo IN ('card', 'telefone', 'mapa')
-        GROUP BY cnes ORDER BY SUM(n) DESC, nome`).toArray(),
-      porDia: this.sql.exec(`SELECT dia, JSON_GROUP_OBJECT(evento, n) AS eventos
-        FROM total GROUP BY dia ORDER BY dia DESC LIMIT 30`).toArray()
-        .map(({ dia, eventos }) => ({ dia, ...JSON.parse(eventos) })),
       consultadoEm: this.kv.get("dados")?.consultadoEm,
       proxima: this.kv.get("proxima") ?? 0,
       falhas: this.kv.get("falhas") ?? 0,
-      ultimasFalhas: this.sql.exec("SELECT quando, motivo FROM falha ORDER BY quando DESC LIMIT 20").toArray(),
-      comVacinaAgora: (this.kv.get("dados")?.unidades ?? []).filter((u) => u.temVacina).map((u) => u.cnes),
-      vacinaPorUnidade: this.sql.exec(VACINA_POR_UNIDADE).toArray(),
-      mudancas: this.sql.exec(MUDANCAS).toArray(),
-      vacinaPorZona: this.sql.exec(VACINA_POR_ZONA).toArray(),
     };
+  }
+
+  /** O total por dia vem sempre desde o início; o detalhe, só dos últimos dias pedidos (sem valor, tudo). */
+  acessos(dias) {
+    const desde = dias ? diaBrasilia(Date.now() - (dias - 1) * DIA) : "";
+    return {
+      ...this.situacaoConsulta(),
+      hoje: diaBrasilia(),
+      desde,
+      porDia: this.sql.exec("SELECT dia, JSON_GROUP_OBJECT(evento, n) AS eventos FROM total GROUP BY dia ORDER BY dia")
+        .toArray().map(({ dia, eventos }) => ({ dia, ...JSON.parse(eventos) })),
+      detalhes: this.sql.exec(`SELECT tipo, COALESCE(nome, valor) AS nome, SUM(n) AS n
+        FROM visita LEFT JOIN unidade ON tipo = 'card' AND cnes = valor
+        WHERE dia >= ? GROUP BY tipo, valor ORDER BY SUM(n) DESC, 2`, desde).toArray(),
+    };
+  }
+
+  vacina() {
+    return {
+      ...this.situacaoConsulta(),
+      unidades: this.kv.get("dados")?.unidades ?? [],
+      porDia: this.sql.exec(VACINA_POR_DIA).toArray(),
+      mudancas: this.sql.exec(MUDANCAS).toArray(),
+      ultimasFalhas: this.sql.exec("SELECT quando, motivo FROM falha ORDER BY quando DESC LIMIT 20").toArray(),
+    };
+  }
+
+  /** Todos os contadores, linha por linha, para guardar uma cópia fora daqui. */
+  exportar() {
+    return this.sql.exec(`SELECT dia, evento AS tipo, '' AS valor, n FROM total
+      UNION ALL SELECT dia, tipo || ' (detalhe)', COALESCE(nome, valor), n
+      FROM visita LEFT JOIN unidade ON tipo IN ('card', 'telefone', 'mapa') AND cnes = valor
+      ORDER BY 1, 2, 3`).toArray();
   }
 }
