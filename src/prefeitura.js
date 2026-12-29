@@ -2,10 +2,13 @@ export const API = "https://deolhonafila-api.smsprefeiturasp.com.br/api/dados";
 export const ZONAS = ["CENTRO", "NORTE", "SUL", "LESTE", "OESTE"];
 
 const HORA = 3_600_000;
-export const INTERVALO = HORA / 4;
+const INTERVALO = HORA / 4;
 const ABERTURA = 7;
 
 export const estaFechada = ({ fila }) => fila.startsWith("FORA DO HOR");
+
+/** Recua para :00, :15, :30 ou :45, os horários em que o Mac mini abre o site. */
+export const naMarca = (instante) => Math.floor(instante / INTERVALO) * INTERVALO;
 
 /** A cada 15 minutos com postos abertos; com todos fechados, a cada 3 horas, sem passar das 7h (horário de Brasília). */
 export function proximaConsulta(agora, unidades) {
@@ -14,9 +17,9 @@ export function proximaConsulta(agora, unidades) {
   const diaUtil = local.getUTCDay() % 6 !== 0;
   // De manhã a origem pode demorar a marcar a abertura; tudo fechado às 10h é feriado.
   const abrindo = diaUtil && hora >= ABERTURA && hora < 10;
-  if (abrindo || !unidades.every(estaFechada)) return agora + INTERVALO;
+  if (abrindo || !unidades.every(estaFechada)) return naMarca(agora + INTERVALO);
   local.setUTCHours(ABERTURA + (hora >= ABERTURA ? 24 : 0), 0, 0, 0);
-  return Math.min(agora + 3 * HORA, local.getTime() + 3 * HORA);
+  return Math.min(naMarca(agora + 3 * HORA), local.getTime() + 3 * HORA);
 }
 
 const posicao = (zona) => (ZONAS.indexOf(zona) + 1) || ZONAS.length + 1;

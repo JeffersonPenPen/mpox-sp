@@ -14,10 +14,10 @@ Projeto independente, sem vínculo com a Prefeitura.
 
 Um Cloudflare Worker monta a página, e um Durable Object guarda a última consulta.
 
-- A API da Prefeitura recebe no máximo uma consulta a cada 15 minutos, disparada pela primeira visita depois desse prazo. Com todas as unidades fechadas (noite, fim de semana e feriado), o intervalo sobe para 3 horas, sem passar das 7h, quando os postos abrem. Os demais visitantes veem a cópia guardada.
+- A API da Prefeitura recebe no máximo uma consulta a cada 15 minutos, em horários fixos (:00, :15, :30 e :45), disparada pela primeira visita depois desse prazo. Com todas as unidades fechadas (noite, fim de semana e feriado), o intervalo sobe para 3 horas, sem passar das 7h, quando os postos abrem. Os demais visitantes veem a cópia guardada.
 - `/update` pede usuário e senha (os mesmos de `/numeros`), consulta a Prefeitura na hora, sem esperar o intervalo, e volta à página principal.
 - Quem dispara a consulta espera no máximo 1,5 segundo; se a Prefeitura demorar mais, vê os últimos dados, e a atualização termina em segundo plano.
-- Se a consulta falha, o site mantém os últimos dados e espera 15 minutos, 1 hora e depois 4 horas para tentar de novo. Uma hora de atraso em relação à consulta prevista gera um aviso na página.
+- Se a consulta falha, o site mantém os últimos dados e espera cerca de 15 minutos, 1 hora e depois 4 horas para tentar de novo. Uma hora de atraso em relação à consulta prevista gera um aviso na página.
 - Cada consulta fica registrada por unidade (disponibilidade, fila e horário informado). A aba Vacina de `/numeros` mostra em que dias cada uma teve vacina, contando só os dias em que abriu: com a unidade fechada, a Prefeitura repete o último estoque.
 - `/numeros` é independente da página principal: tem HTML e estilo próprios. A aba Acessos traz o total desde o início, os gráficos por dia e por hora e o que vale para o período escolhido (`?periodo=hoje`, `7`, `30` ou `tudo`). `?baixar=csv` baixa todos os contadores.
 - Se uma unidade nova passa a listar a vacina, telefone, horário e posição são buscados automaticamente.
