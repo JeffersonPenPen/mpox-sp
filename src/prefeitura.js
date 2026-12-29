@@ -3,14 +3,15 @@ export const ZONAS = ["CENTRO", "NORTE", "SUL", "LESTE", "OESTE"];
 
 const HORA = 3_600_000;
 const INTERVALO = HORA / 4;
+const ATRASO = HORA / 60; // boa parte dos postos informa no minuto seguinte à hora cheia (7:01, 19:01)
 const ABERTURA = 7;
 
 export const estaFechada = ({ fila }) => fila.startsWith("FORA DO HOR");
 
-/** Recua para :00, :15, :30 ou :45, os horários em que o Mac mini abre o site. */
-export const naMarca = (instante) => Math.floor(instante / INTERVALO) * INTERVALO;
+/** Recua para :01, :16, :31 ou :46, os horários em que o Mac mini abre o site. */
+export const naMarca = (instante) => Math.floor((instante - ATRASO) / INTERVALO) * INTERVALO + ATRASO;
 
-/** A cada 15 minutos com postos abertos; com todos fechados, a cada 3 horas, sem passar das 7h (horário de Brasília). */
+/** A cada 15 minutos com postos abertos; com todos fechados, a cada 3 horas, sem passar das 7h01 (horário de Brasília). */
 export function proximaConsulta(agora, unidades) {
   const local = new Date(agora - 3 * HORA);
   const hora = local.getUTCHours();
@@ -19,7 +20,7 @@ export function proximaConsulta(agora, unidades) {
   const abrindo = diaUtil && hora >= ABERTURA && hora < 10;
   if (abrindo || !unidades.every(estaFechada)) return naMarca(agora + INTERVALO);
   local.setUTCHours(ABERTURA + (hora >= ABERTURA ? 24 : 0), 0, 0, 0);
-  return Math.min(naMarca(agora + 3 * HORA), local.getTime() + 3 * HORA);
+  return Math.min(naMarca(agora + 3 * HORA), local.getTime() + 3 * HORA + ATRASO);
 }
 
 const posicao = (zona) => (ZONAS.indexOf(zona) + 1) || ZONAS.length + 1;
