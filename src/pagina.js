@@ -46,7 +46,25 @@ const ILUSTRACAO = `<div class="arte">
 const ENTIDADES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" };
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ENTIDADES[c]);
 const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1).toLowerCase();
-const contarUnidades = (n) => `${n} unidade${n === 1 ? "" : "s"}`;
+const contarUnidades = (n) => n ? `${n} unidade${n === 1 ? "" : "s"}` : "nenhuma unidade";
+
+/** "MPOX - 1ª DOSE - SERVIÇOS…" vira "1ª dose". Rótulo sem número aparece como veio, para não esconder nada. */
+const nomeDaDose = (nome) => {
+  const numero = nome.match(/(\d)\s*[ªºa°]?\s*DOSE/i)?.[1];
+  return numero ? `${numero}ª dose` : nome;
+};
+
+/** Situação de cada dose na unidade, na ordem 1ª, 2ª. */
+const dosesDe = ({ mpox }) => mpox
+  .map((v) => ({ dose: nomeDaDose(v.nome), tem: v.disponibilidade === 1 }))
+  .sort((a, b) => a.dose.localeCompare(b.dose, "pt"));
+
+function resumoDasDoses(unidades) {
+  const total = new Map();
+  for (const { dose, tem } of unidades.flatMap(dosesDe)) total.set(dose, (total.get(dose) ?? 0) + tem);
+  return [...total].sort(([a], [b]) => a.localeCompare(b, "pt"))
+    .map(([dose, n]) => `<p>${escapar(dose)} disponível: <b>${contarUnidades(n)}</b></p>`).join("\n");
+}
 const formatarData = (instante) => new Date(instante)
   .toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
@@ -102,13 +120,16 @@ function cartao(unidade, i, extras) {
   const posicao = lat === null ? "" : ` data-lat="${lat}" data-lon="${lon}"`;
   const contato = telefone && `<dt>Telefone (CNES)</dt><dd><a href="tel:${telefone.replace(/\D/g, "")}">${escapar(telefone)}</a></dd>`;
   const vacinas = mpox.map((v) => `<dt>${escapar(v.nome)}</dt><dd>${DISPONIBILIDADE[v.disponibilidade] ?? "Não ofertada"}</dd>`).join("");
+  // Só as doses que há; a situação de todas fica nos detalhes.
+  const doses = dosesDe(unidade).filter((d) => d.tem)
+    .map(({ dose }) => `\n<span class="linha"><b class="dose">${escapar(dose)}</b></span>`).join("");
   const nomeZona = escapar(capitalizar(zona));
 
   return `<li class="card ${temVacina ? "tem" : "sem"} z-${nomeZona.toLowerCase()}" data-cnes="${escapar(cnes)}" data-zona="${nomeZona}" data-fila="${FILAS[fila] ?? 4}"${posicao}>
 <button type="button" aria-expanded="false" aria-controls="d${i}">
 <strong>${escapar(nome)}</strong>
-<span class="linha"><span><i class="cor" aria-hidden="true"></i>${nomeZona}, ${escapar(distrito)}</span></span>
-<span class="linha"><span>${temVacina ? "Disponível" : "Sem vacina"}</span><b class="dist"></b></span>
+<span class="linha"><span><i class="cor" aria-hidden="true"></i>${nomeZona}, ${escapar(distrito)}</span><b class="dist"></b></span>
+<span class="linha"><span>${temVacina ? "Disponível" : "Sem vacina"}</span></span>${doses}
 <span class="linha">${situacao(unidade)}${ehNova(cnes) ? "<b>Nova na lista</b>" : ""}</span>
 ${dataCurta(informadoEm)}
 </button>
@@ -133,7 +154,7 @@ export function paginaPostos({ unidades, consultadoEm, extras }) {
     tituloAba: TITULO_BUSCA,
     cabeca: `${BUSCA}\n<script src="/pagina.js" defer></script>`,
     topo: `<p class="so-largo">Onde se vacinar: <b>${contarUnidades(unidades.length)}</b></p>
-<p>Doses disponíveis: <b>${contarUnidades(unidades.filter((u) => u.temVacina).length)}</b></p>
+${resumoDasDoses(unidades)}
 ${novas.length ? `<p>Novas na lista: <b>${escapar(novas.join(", "))}</b></p>` : ""}
 <p class="hora">Última atualização: ${formatarData(consultadoEm).replace(", ", " às ")}</p>`,
     corpo: `<p id="velho" role="alert" data-quando="${consultadoEm}" data-limite="${proximaConsulta(consultadoEm, unidades) + 3_600_000}" hidden></p>

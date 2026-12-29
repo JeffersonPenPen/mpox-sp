@@ -267,6 +267,18 @@ h2 {
   gap: .5rem;
 }
 
+.dist {
+  white-space: nowrap;
+}
+
+.dose {
+  background: #14213d;
+  color: #fff;
+  margin: .15rem 0;
+  padding: 0 .45rem;
+  border-radius: 4px;
+}
+
 .fechada {
   background: #c4161c;
   color: #fff;

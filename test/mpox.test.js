@@ -32,6 +32,32 @@ test("resposta estranha vira erro, nunca 'nenhuma disponível'", () => {
   }
 });
 
+test("o cartão mostra só as doses que há; o topo conta cada uma", () => {
+  const doses = (primeira, segunda) => ({ vacinas: JSON.stringify({
+    8: { vacina: "MPOX - 2ª DOSE - SERIVIÇOS DE REFERÊNCIA", disponibilidade: segunda },
+    7: { vacina: "MPOX - 1ª DOSE - SERVIÇOS DE REFERÊNCIA", disponibilidade: primeira },
+  }) });
+  const cartao = (html) => [...html.matchAll(/class="dose">(.*?)<\/b>/g)].map((m) => m[1]);
+
+  const soSegunda = pagina([unidade("A", "SUL", "", 0, doses(0, 1))]);
+  assert.deepEqual(cartao(soSegunda), ["2ª dose"]);
+  assert.match(soSegunda, /1ª dose disponível: <b>nenhuma unidade</);
+  assert.match(soSegunda, /2ª dose disponível: <b>1 unidade</);
+
+  const soPrimeira = pagina([unidade("A", "SUL", "", 0, doses(1, 2)), unidade("B", "SUL", "", 0, doses(1, 0))]);
+  assert.deepEqual(cartao(soPrimeira), ["1ª dose", "1ª dose"]);
+  assert.match(soPrimeira, /1ª dose disponível: <b>2 unidades</);
+  assert.match(soPrimeira, /2ª dose disponível: <b>nenhuma unidade</);
+
+  assert.deepEqual(cartao(pagina([unidade("A", "SUL", "", 0, doses(1, 1))])), ["1ª dose", "2ª dose"]);
+  const nenhuma = pagina([unidade("A", "SUL", "", 0, doses(0, 0))]);
+  assert.deepEqual(cartao(nenhuma), []);
+  assert.match(nenhuma, /<span>Sem vacina<\/span>/);
+
+  // Rótulo sem número da dose continua visível.
+  assert.deepEqual(cartao(pagina([unidade("A", "SUL", "MPOX", 1)])), ["MPOX"]);
+});
+
 test("texto vindo da API é escapado", () => {
   const html = pagina([unidade(`<img src=x onerror="a">'`, "SUL", "MPOX", 1)]);
   assert.ok(!html.includes("<img"));
