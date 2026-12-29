@@ -1,5 +1,5 @@
 import { barra, colunas, linha } from "./graficos.js";
-import { ZONAS } from "./prefeitura.js";
+import { situacaoDasDoses, ZONAS } from "./prefeitura.js";
 
 const DIA = 86_400_000;
 const MAXIMO_COLUNAS = 62; // acima disso, o gráfico por dia vira por semana
@@ -182,9 +182,18 @@ ${bloco("Ordenação escolhida", ranking(ordens, somar(ordens, "n")))}
 <p><a href="/numeros?baixar=csv">Baixar todos os números (CSV)</a></p>`);
 }
 
-const MARCAS = { com: "Com vacina", sem: "Aberta, sem vacina", fechada: "Não abriu" };
+const MARCAS = { com: "Tinha", sem: "Aberta, sem a dose", incerta: "Tinha vacina, dose não registrada", fechada: "Não abriu" };
+const SEM_REGISTRO = "<p>Nada registrado ainda.</p>";
 
-function gradeVacina(porDia, comVacinaAgora) {
+function estadoNoDia(registro, dose) {
+  if (!registro) return "fechada";
+  if (registro[`com${dose}`]) return "com";
+  return registro[`sabe${dose}`] < registro.consultas ? "incerta" : "sem";
+}
+
+const quandoCurto = (instante) => formatarData(instante).replace(/\/\d{4},/, "");
+
+function gradeVacina(porDia, dose, temAgora) {
   const dias = [...new Set(porDia.map((l) => l.dia))].slice(-DIAS_NA_GRADE).reverse();
   const unidades = [...Map.groupBy(porDia, (l) => l.cnes).values()]
     .sort((a, b) => ZONAS.indexOf(a[0].zona) - ZONAS.indexOf(b[0].zona) || a[0].nome.localeCompare(b[0].nome));
@@ -192,50 +201,76 @@ function gradeVacina(porDia, comVacinaAgora) {
     const { cnes, nome, zona } = registros[0];
     const estados = dias.map((dia) => {
       if (dia < registros[0].dia) return "<td></td>"; // ainda não estava na lista
-      const registro = registros.find((r) => r.dia === dia);
-      const estado = !registro ? "fechada" : registro.com ? "com" : "sem";
+      const estado = estadoNoDia(registros.find((r) => r.dia === dia), dose);
       return `<td><span class="quadrado ${estado}" title="${dataBr(dia)}: ${MARCAS[estado]}"><span class="oculto">${MARCAS[estado]}</span></span></td>`;
     });
+    const sabidos = registros.map((r) => estadoNoDia(r, dose)).filter((estado) => estado !== "incerta");
+    const consultas = somar(registros, `sabe${dose}`);
     return `<tr><th scope="row">${nomeComZona(nome, zona)}</th>
-<td>${comVacinaAgora.includes(cnes) ? "<b>Sim</b>" : "Não"}</td>${estados.join("")}
-<td>${registros.filter((r) => r.com).length} de ${registros.length}</td>
-<td>${porcento(somar(registros, "com") / somar(registros, "consultas"))}</td></tr>`;
+<td>${temAgora.has(cnes) ? "<b>Sim</b>" : "Não"}</td>${estados.join("")}
+<td>${sabidos.filter((estado) => estado === "com").length} de ${sabidos.length}</td>
+<td>${consultas ? porcento(somar(registros, `com${dose}`) / consultas) : ""}</td></tr>`;
   });
   const legenda = Object.entries(MARCAS).map(([estado, nome]) => `<span><i class="quadrado ${estado}"></i>${nome}</span>`);
   return `<p class="legenda-grade">${legenda.join("")}</p>
 <div class="rolar"><table class="grade-vacina"><thead><tr><th scope="col">Unidade</th><th scope="col">Tem agora</th>
 ${dias.map((dia) => `<th scope="col">${diaMes(dia)}</th>`).join("")}
-<th scope="col">Dias com vacina</th><th scope="col">Consultas com vacina</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>`;
+<th scope="col">Dias com a dose</th><th scope="col">Consultas com a dose</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>`;
 }
 
-function tabelaZonas(porDia) {
-  const contar = (lista) => (lista.length ? `${lista.filter((l) => l.com).length} de ${lista.length}` : "Não abriu");
-  const linhas = [...Map.groupBy(porDia, (l) => l.dia)].reverse().map(([dia, doDia]) =>
+/** Só dias em que se sabe a situação da dose em todas as unidades: contar os outros daria um número baixo demais. */
+function graficoDaDose(porDia, dose) {
+  const comDose = (lista) => lista.filter((l) => l[`com${dose}`]).length;
+  const dias = [...Map.groupBy(porDia, (l) => l.dia)]
+    .filter(([, doDia]) => doDia.every((l) => estadoNoDia(l, dose) !== "incerta"));
+  if (!dias.length) return SEM_REGISTRO;
+  const contar = (lista) => (lista.length ? `${comDose(lista)} de ${lista.length}` : "Não abriu");
+  const pontos = dias.slice(-MAXIMO_COLUNAS).map(([dia, doDia]) => ({ rotulo: diaMes(dia), nome: dataBr(dia), n: comDose(doDia) }));
+  const linhas = dias.reverse().map(([dia, doDia]) =>
     [dataBr(dia), ...ZONAS.map((zona) => contar(doDia.filter((l) => l.zona === zona))), contar(doDia)]);
-  return tabela(["Dia", ...ZONAS.map(capitalizar), "Cidade"], linhas);
+  return colunas(`Unidades que tiveram a ${dose}ª dose em cada dia`, pontos, "unidades")
+    + recolhido("Ver por zona, em tabela", tabela(["Dia", ...ZONAS.map(capitalizar), "Cidade"], linhas));
 }
 
-export function paginaVacina({ unidades, porDia, mudancas, ultimasFalhas, ...consulta }) {
-  const comVacina = unidades.filter((u) => u.temVacina);
-  const pontos = [...Map.groupBy(porDia, (l) => l.dia)].slice(-MAXIMO_COLUNAS)
-    .map(([dia, doDia]) => ({ rotulo: diaMes(dia), nome: dataBr(dia), n: doDia.filter((l) => l.com).length }));
-  const linhasMudanca = mudancas.map(({ quando, nome, zona, disponivel }) =>
-    [formatarData(quando).replace(/\/\d{4},/, ""), nomeComZona(nome, zona), disponivel ? "<b>Apareceu</b>" : "Acabou"]);
+function tabelaMudancas(mudancas) {
   const titulos = ["Quando", "Unidade", "O que mudou"];
+  const linhas = mudancas.map(({ quando, nome, zona, tem }) =>
+    [quandoCurto(quando), nomeComZona(nome, zona), tem ? "<b>Apareceu</b>" : "Acabou"]);
+  return tabela(titulos, linhas.slice(0, 10), "Nenhuma mudança registrada.")
+    + (linhas.length > 10 ? recolhido(`Ver mais ${linhas.length - 10}`, tabela(titulos, linhas.slice(10))) : "");
+}
 
-  return pagina("vacina", consulta, `<section class="destaque">
-<div class="total"><span>Unidades com vacina agora</span><strong>${comVacina.length}</strong><small>de ${unidades.length} na lista</small></div>
-<div class="numeros-lado">${ZONAS.map((zona) => {
-    const daZona = unidades.filter((u) => u.zona === zona);
-    return cartaoNumero(capitalizar(zona), `${daZona.filter((u) => u.temVacina).length}`, `de ${daZona.length}`);
-  }).join("")}</div></section>
-${bloco("Vacina por unidade e por dia", porDia.length ? gradeVacina(porDia, comVacina.map((u) => u.cnes)) : "<p>Nada registrado ainda.</p>",
-    `Últimos ${DIAS_NA_GRADE} dias em que alguma unidade abriu, do mais recente para o mais antigo. 24/12/2026, início do histórico, conta como o último dia em que abriram.`)}
-${bloco("Unidades com vacina por dia", porDia.length
-    ? colunas("Unidades que tiveram vacina em cada dia", pontos, "unidades") + recolhido("Ver por zona, em tabela", tabelaZonas(porDia))
-    : "<p>Nada registrado ainda.</p>", "Unidades que tiveram vacina em algum momento do dia.")}
-${bloco("Entradas e saídas da vacina", tabela(titulos, linhasMudanca.slice(0, 10), "Nenhuma mudança registrada.")
-    + (linhasMudanca.length > 10 ? recolhido(`Ver mais ${linhasMudanca.length - 10}`, tabela(titulos, linhasMudanca.slice(10))) : ""))}
+function secaoDaDose(dose, { unidades, porDia, mudancas, ondeTeve }) {
+  const temAgora = new Set(unidades.filter((u) => situacaoDasDoses(u)[dose - 1]).map((u) => u.cnes));
+  const onde = ondeTeve.filter((l) => l.dose === dose).map((l) =>
+    [nomeComZona(l.nome, l.zona), quandoCurto(l.primeira_vez), quandoCurto(l.ultima_vez), numero(l.dias)]);
+  return `<h2 class="titulo-dose">${dose}ª dose</h2>
+<div class="dupla">
+${bloco(`Onde já teve ${dose}ª dose`, tabela(["Unidade", "Primeiro registro", "Último registro", "Dias"], onde, "Nenhuma unidade até agora."))}
+${bloco(`Entradas e saídas da ${dose}ª dose`, tabelaMudancas(mudancas.filter((m) => m.dose === dose)))}
+</div>
+${bloco(`${dose}ª dose por unidade e por dia`, porDia.length ? gradeVacina(porDia, dose, temAgora) : SEM_REGISTRO,
+    `Últimos ${DIAS_NA_GRADE} dias em que alguma unidade abriu, do mais recente para o mais antigo. As contas deixam de fora os dias e consultas sem a dose registrada.`)}
+${bloco(`Unidades com ${dose}ª dose por dia`, graficoDaDose(porDia, dose),
+    "Unidades que tiveram a dose em algum momento do dia. Dias sem a dose registrada em todas as unidades não aparecem.")}`;
+}
+
+export function paginaVacina({ ultimasFalhas, ...dados }) {
+  const { unidades, mudancas } = dados;
+  const contar = (lista, dose) => lista.filter((u) => situacaoDasDoses(u)[dose - 1]).length;
+  const zonas = ZONAS.map((zona) => [zona, unidades.filter((u) => u.zona === zona)]);
+  const semDose = mudancas.filter((m) => m.dose === 0);
+
+  return pagina("vacina", dados, `<section class="destaque">
+${[1, 2].map((dose) => `<div class="total"><span>${dose}ª dose agora</span><strong>${contar(unidades, dose)}</strong><small>de ${unidades.length} unidades na lista</small></div>`).join("\n")}
+</section>
+${bloco("Agora, por zona", tabela(["Zona", "1ª dose", "2ª dose", "Unidades na lista"],
+    zonas.map(([zona, lista]) => [capitalizar(zona), contar(lista, 1), contar(lista, 2), lista.length])))}
+<p class="nota">A dose é registrada desde 29/12/2026. Em 24/12/2026, início do histórico, a Prefeitura só listava a 1ª dose; esse dia conta como o último em que as unidades abriram. Em 28/12/2026 só se sabe que havia vacina, não qual dose.</p>
+${secaoDaDose(1, dados)}
+${secaoDaDose(2, dados)}
+<h2 class="titulo-dose">Outros registros</h2>
+${semDose.length ? bloco("Entradas e saídas sem a dose registrada", tabelaMudancas(semDose), "A vacina entrou ou saiu, mas não dá para saber qual dose.") : ""}
 ${bloco("Falhas na consulta à Prefeitura", tabela(["Quando", "Motivo"],
     ultimasFalhas.map((f) => [formatarData(f.quando), escapar(f.motivo)]), "Nenhuma falha registrada."))}`);
 }

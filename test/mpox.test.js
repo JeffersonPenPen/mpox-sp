@@ -3,10 +3,10 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { descreverHorario } from "../src/cadastro.js";
 import { escala } from "../src/graficos.js";
-import { MUDANCAS, VACINA_POR_DIA } from "../src/historico.js";
+import { MIGRAR_DOSES, MUDANCAS, ONDE_TEVE, REPETIR_INFORME, VACINA_POR_DIA } from "../src/historico.js";
 import { agrupar, completarDias, csvNumeros, paginaAcessos, paginaVacina } from "../src/numeros.js";
 import { paginaPostos } from "../src/pagina.js";
-import { extrairUnidades, proximaConsulta } from "../src/prefeitura.js";
+import { extrairUnidades, proximaConsulta, situacaoDasDoses } from "../src/prefeitura.js";
 import { nomearAparelho, nomearLugar, nomearOrigem } from "../src/visita.js";
 
 const unidade = (nome, zona, vacina, disponibilidade, extras = {}) => ({
@@ -101,28 +101,62 @@ test("com tudo fechado, a próxima consulta é em 3 horas ou às 7h01; aberto, e
   assert.equal(proxima("2026-12-28T19:10", fechada, { fila: "SEM FILA" }), new Date("2026-12-28T19:16:00-03:00").toISOString());
 });
 
-test("vacina só conta em dia com a unidade aberta; 24/12 vale pelo último dia aberto", () => {
+const F = "FORA DO HORÁRIO DE FUNCIONAMENTO DA UNIDADE";
+const A = "SEM FILA";
+
+/** Banco como era até 29/12/2026, já convertido. Linhas: dia, quando, cnes, disponível, fila, informado em. */
+function bancoConvertido(antigas, novas = []) {
   const banco = new DatabaseSync(":memory:");
   banco.exec(`CREATE TABLE unidade (cnes, nome, zona, distrito);
     CREATE TABLE historico (dia, quando, cnes, disponivel, fila, informado_em);
     INSERT INTO unidade VALUES ('1', 'A', 'NORTE', 'D'), ('2', 'B', 'SUL', 'D')`);
-  const F = "FORA DO HORÁRIO DE FUNCIONAMENTO DA UNIDADE";
-  const linhas = [
-    ["2026-12-24", 1, "1", 1, F], ["2026-12-24", 1, "2", 0, F],
-    ["2026-12-25", 2, "1", 1, F], ["2026-12-25", 2, "2", 0, F],
-    ["2026-12-28", 3, "1", 1, F], ["2026-12-28", 4, "1", 1, "SEM FILA"], ["2026-12-28", 5, "1", 0, "SEM FILA"],
-    ["2026-12-28", 4, "2", 0, "SEM FILA"], ["2026-12-29", 6, "1", 0, "FILA PEQUENA"],
-  ];
-  const inserir = banco.prepare("INSERT INTO historico VALUES (?, ?, ?, ?, ?, '')");
-  const consultar = (sql) => banco.prepare(sql).all().map((l) => ({ ...l }));
+  for (const l of antigas) banco.prepare("INSERT INTO historico VALUES (?, ?, ?, ?, ?, ?)").run(...l);
+  for (const comando of MIGRAR_DOSES) banco.exec(comando);
+  for (const l of novas) banco.prepare("INSERT INTO historico VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(...l);
+  banco.exec(REPETIR_INFORME);
+  return (sql) => banco.prepare(sql).all().map((l) => ({ ...l }));
+}
 
-  for (const l of linhas) inserir.run(...l);
-  // O feriado fechado (25/12) não aparece, nem a consulta de 28/12 feita antes de abrir.
-  assert.deepEqual(consultar(VACINA_POR_DIA).map((l) => [l.dia, l.nome, l.com, l.consultas]), [
-    ["2026-12-24", "A", 1, 1], ["2026-12-24", "B", 0, 1],
-    ["2026-12-28", "A", 1, 2], ["2026-12-28", "B", 0, 1], ["2026-12-29", "A", 0, 1],
+test("vacina só conta em dia com a unidade aberta; 24/12 vale pelo último dia aberto e era 1ª dose", () => {
+  const consultar = bancoConvertido([
+    ["2026-12-24", 1, "1", 1, F, "a"], ["2026-12-24", 1, "2", 0, F, "a"],
+    ["2026-12-25", 2, "1", 1, F, "b"], ["2026-12-25", 2, "2", 0, F, "b"],
+    ["2026-12-28", 3, "1", 1, F, "c"], ["2026-12-28", 4, "1", 1, A, "d"], ["2026-12-28", 5, "1", 0, A, "e"],
+    ["2026-12-28", 4, "2", 0, A, "d"],
   ]);
-  assert.deepEqual(consultar(MUDANCAS), [{ quando: 5, nome: "A", zona: "NORTE", disponivel: 0 }]);
+  // O feriado fechado (25/12) não aparece, nem a consulta de 28/12 feita antes de abrir.
+  assert.deepEqual(consultar(VACINA_POR_DIA).map((l) => [l.dia, l.nome, l.consultas, l.com1, l.sabe1, l.com2, l.sabe2]), [
+    ["2026-12-24", "A", 1, 1, 1, 0, 1], ["2026-12-24", "B", 1, 0, 1, 0, 1],
+    ["2026-12-28", "A", 2, 0, 1, 0, 1], ["2026-12-28", "B", 1, 0, 1, 0, 1],
+  ]);
+  assert.deepEqual(consultar(MUDANCAS), [{ dose: 0, quando: 5, nome: "A", zona: "NORTE", tem: 0 }]);
+  assert.deepEqual(consultar(ONDE_TEVE), [{ dose: 1, nome: "A", zona: "NORTE", primeira_vez: 1, ultima_vez: 1, dias: 1 }]);
+});
+
+test("entradas e saídas saem separadas por dose, sem inventar data para a dose desconhecida", () => {
+  const consultar = bancoConvertido([
+    ["2026-12-29", 6, "1", 0, A, "a"], ["2026-12-29", 7, "1", 1, A, "b"], ["2026-12-29", 8, "1", 1, A, "c"],
+    ["2026-12-29", 6, "2", 1, A, "a"],
+  ], [
+    ["2026-12-29", 9, "1", 1, A, "c", 0, 1], // mesmo informe da consulta 8: aquela também era 2ª dose
+    ["2026-12-29", 10, "1", 1, A, "d", 1, 1], ["2026-12-29", 11, "1", 1, A, "e", 1, 0],
+    ["2026-12-29", 9, "2", 1, A, "x", 0, 1],
+  ]);
+  assert.deepEqual(consultar(MUDANCAS).map((m) => [m.dose, m.quando, m.nome, m.tem]), [
+    [2, 11, "A", 0], [1, 10, "A", 1], [0, 7, "A", 1],
+  ]);
+  const [a, b] = consultar(VACINA_POR_DIA);
+  assert.deepEqual([a.consultas, a.com1, a.sabe1, a.com2, a.sabe2], [6, 2, 5, 3, 5]);
+  assert.deepEqual([b.consultas, b.com1, b.sabe1, b.com2, b.sabe2], [2, 0, 1, 1, 1]);
+});
+
+test("a situação das doses vem do rótulo; sem número na vacina disponível, não se sabe", () => {
+  const doses = (...mpox) => situacaoDasDoses({ mpox: mpox.map(([nome, disponibilidade]) => ({ nome, disponibilidade })) });
+  assert.deepEqual(doses(["MPOX - 1ª DOSE", 0], ["MPOX - 2ª DOSE", 1]), [0, 1]);
+  assert.deepEqual(doses(["MPOX - 1ª DOSE", 1]), [1, 0]);
+  assert.deepEqual(doses(["MPOX - 1ª DOSE", 2], ["MPOX - 2ª DOSE", 0]), [0, 0]);
+  assert.deepEqual(doses(["MPOX", 1]), [null, null]);
+  assert.deepEqual(doses(["MPOX", 0]), [0, 0]);
 });
 
 test("dias sem registro entram com zero e o acumulado soma tudo", () => {
@@ -161,7 +195,7 @@ test("números: total de sempre não muda com o período, e texto de fora é esc
     assert.ok(html.includes("&lt;b&gt;x") && !html.includes("<b>x"));
     assert.ok(!/ style="|NaN|undefined/.test(html));
   }
-  const vazia = paginaVacina({ unidades: [], porDia: [], mudancas: [], ultimasFalhas: [], falhas: 2, proxima: 0 });
+  const vazia = paginaVacina({ unidades: [], porDia: [], mudancas: [], ondeTeve: [], ultimasFalhas: [], falhas: 2, proxima: 0 });
   assert.match(vazia, /falhou 2 vezes seguidas/);
 });
 

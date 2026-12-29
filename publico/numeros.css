@@ -371,6 +371,10 @@ table.ranking {
   border: 2px solid var(--suave);
 }
 
+.quadrado.incerta {
+  border: 2px dashed var(--serie);
+}
+
 .quadrado.fechada {
   height: 2px;
   background: var(--borda);
@@ -390,6 +394,11 @@ table.ranking {
 .grade-vacina th[scope=row] {
   font-weight: 400;
   min-width: 11rem;
+}
+
+.titulo-dose {
+  font-size: 1.5rem;
+  margin: 2rem 0 .8rem;
 }
 
 table small {

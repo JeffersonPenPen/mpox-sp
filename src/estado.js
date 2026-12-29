@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { MUDANCAS, VACINA_POR_DIA } from "./historico.js";
-import { naMarca, proximaConsulta } from "./prefeitura.js";
+import { MIGRAR_DOSES, MUDANCAS, ONDE_TEVE, REPETIR_INFORME, VACINA_POR_DIA } from "./historico.js";
+import { naMarca, proximaConsulta, situacaoDasDoses } from "./prefeitura.js";
 
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
@@ -33,6 +33,16 @@ export class Estado extends DurableObject {
       PRIMARY KEY (dia, quando, cnes)
     ) WITHOUT ROWID`);
     this.sql.exec("CREATE TABLE IF NOT EXISTS falha (quando INTEGER, motivo TEXT)");
+    this.separarDoses();
+  }
+
+  /** Uma vez só: até 29/12/2026 o histórico guardava apenas se havia alguma dose. */
+  separarDoses() {
+    if (this.sql.exec("PRAGMA table_info(historico)").toArray().some((c) => c.name === "primeira")) return;
+    for (const comando of MIGRAR_DOSES) this.sql.exec(comando);
+    const dados = this.kv.get("dados");
+    if (dados) this.registrarHistorico(dados.unidades, dados.consultadoEm);
+    this.sql.exec(REPETIR_INFORME);
   }
 
   ler() {
@@ -61,10 +71,12 @@ export class Estado extends DurableObject {
   }
 
   registrarHistorico(unidades, agora) {
-    for (const { cnes, nome, zona, distrito, temVacina, fila, informadoEm } of unidades) {
+    for (const unidade of unidades) {
+      const { cnes, nome, zona, distrito, temVacina, fila, informadoEm } = unidade;
       this.sql.exec("INSERT OR REPLACE INTO unidade VALUES (?, ?, ?, ?)", cnes, nome, zona, distrito);
-      this.sql.exec("INSERT OR REPLACE INTO historico VALUES (?, ?, ?, ?, ?, ?)",
-        diaBrasilia(agora), agora, cnes, Number(temVacina), fila, informadoEm);
+      this.sql.exec(`INSERT OR REPLACE INTO historico
+        (dia, quando, cnes, disponivel, fila, informado_em, primeira, segunda) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        diaBrasilia(agora), agora, cnes, Number(temVacina), fila, informadoEm, ...situacaoDasDoses(unidade));
     }
   }
 
@@ -136,6 +148,7 @@ export class Estado extends DurableObject {
       unidades: this.kv.get("dados")?.unidades ?? [],
       porDia: this.sql.exec(VACINA_POR_DIA).toArray(),
       mudancas: this.sql.exec(MUDANCAS).toArray(),
+      ondeTeve: this.sql.exec(ONDE_TEVE).toArray(),
       ultimasFalhas: this.sql.exec("SELECT quando, motivo FROM falha ORDER BY quando DESC LIMIT 20").toArray(),
     };
   }

@@ -26,6 +26,15 @@ export function proximaConsulta(agora, unidades) {
 const posicao = (zona) => (ZONAS.indexOf(zona) + 1) || ZONAS.length + 1;
 const comparar = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** "MPOX - 1ª DOSE - SERVIÇOS…" devolve 1; rótulo sem número devolve undefined. */
+export const numeroDaDose = (nome) => Number(nome.match(/(\d)\s*[ªºa°]?\s*DOSE/i)?.[1]) || undefined;
+
+/** Se há 1ª e 2ª dose: 1, 0 ou null (há vacina, mas o rótulo não diz a dose). */
+export function situacaoDasDoses({ mpox }) {
+  const disponiveis = mpox.filter((v) => v.disponibilidade === 1).map((v) => numeroDaDose(v.nome));
+  return [1, 2].map((dose) => (disponiveis.includes(dose) ? 1 : disponiveis.includes(undefined) ? null : 0));
+}
+
 export function extrairUnidades(dados) {
   if (!Array.isArray(dados) || !dados.length) throw new Error("a API não devolveu nenhuma unidade");
 

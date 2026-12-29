@@ -1,5 +1,5 @@
 import { cadastroDe, ehNova, ruaDe } from "./cadastro.js";
-import { estaFechada, proximaConsulta, ZONAS } from "./prefeitura.js";
+import { estaFechada, numeroDaDose, proximaConsulta, ZONAS } from "./prefeitura.js";
 
 const TITULO = "POSTOS DE VACINAÇÃO MPOX";
 const TITULO_BUSCA = "Vacina mpox em São Paulo: postos com doses disponíveis";
@@ -48,11 +48,8 @@ const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ENTIDADES[c]
 const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1).toLowerCase();
 const contarUnidades = (n) => n ? `${n} unidade${n === 1 ? "" : "s"}` : "nenhuma unidade";
 
-/** "MPOX - 1ª DOSE - SERVIÇOS…" vira "1ª dose". Rótulo sem número aparece como veio, para não esconder nada. */
-const nomeDaDose = (nome) => {
-  const numero = nome.match(/(\d)\s*[ªºa°]?\s*DOSE/i)?.[1];
-  return numero ? `${numero}ª dose` : nome;
-};
+/** Rótulo sem número aparece como veio, para não esconder nada. */
+const nomeDaDose = (nome) => (numeroDaDose(nome) ? `${numeroDaDose(nome)}ª dose` : nome);
 
 /** Situação de cada dose na unidade, na ordem 1ª, 2ª. */
 const dosesDe = ({ mpox }) => mpox
